@@ -1,13 +1,11 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { FlatList, RefreshControl, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSubscriptions } from "@/src/lib/api";
 import { money, formatDate, daysUntil } from "@/src/lib/format";
 import { AppHeader, Badge, Card, CategoryDot, ChipRow, EmptyState, Loading, PrimaryButton } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
-import { TAB_BAR_SPACE } from "./_layout";
 
 const FILTERS = ["Current", "Active", "Trial", "Paused"];
 
@@ -48,7 +46,6 @@ export function sortedByNearestDeadline(items:any[]):any[] {
 export default function Subscriptions() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [filter, setFilter] = useState("Current");
   const { data, isLoading, isFetching, refetch } = useSubscriptions(filter === "Current" ? undefined : filter);
@@ -80,7 +77,7 @@ export default function Subscriptions() {
         <FlatList
           data={visible}
           keyExtractor={(i) => i.id}
-          contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: TAB_BAR_SPACE + insets.bottom, gap: 12 }}
+          contentContainerStyle={{ padding: 20, paddingTop: 16, paddingBottom: 18, gap: 12 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refetch} tintColor={colors.brandPrimary} />}
           ListEmptyComponent={
@@ -133,7 +130,7 @@ const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
   card:{padding:14,gap:12},
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  deadline:{backgroundColor:colors.surfaceTertiary,paddingHorizontal:13,paddingVertical:10,
+  deadline:{borderRadius:12,backgroundColor:colors.surfaceTertiary,paddingHorizontal:13,paddingVertical:10,
     borderLeftWidth:4,flexDirection:"row",alignItems:"center",gap:9},
   deadlineLabel:{color:colors.muted,fontSize:11,fontWeight:"700",letterSpacing:0.7},
   dateText:{color:colors.onSurface,fontSize:19,fontWeight:"800"},

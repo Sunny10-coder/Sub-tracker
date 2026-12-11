@@ -239,6 +239,27 @@ def test_instagram_link_is_honest_about_basis(client, monkeypatch):
     assert "fitness" in l2["tags"]
 
 
+def test_saved_folder_preserves_the_automatic_collection(client, monkeypatch):
+    monkeypatch.setattr(linkintel, "fetch_page_meta", lambda _url: {
+        "title": "Reference", "description": "", "text": "", "ok": True,
+    })
+    response = client.post("/api/ingest/link", json={
+        "url": "https://example.com/reference", "saved_folder": " Personal  research ",
+    })
+    assert response.status_code == 200, response.text
+    link = response.json()["link"]
+    assert link["saved_folder"] == "Personal research"
+    assert link["collection"] == "Websites"
+
+    detail_path = f"/api/links/{link['id']}"
+    moved = client.patch(detail_path, json={"saved_folder": "To read"}).json()
+    assert moved["saved_folder"] == "To read"
+    assert client.patch(detail_path, json={"saved_folder": ""}).status_code == 200
+    restored = client.get(detail_path).json()
+    assert restored["saved_folder"] == ""
+    assert restored["collection"] == "Websites"
+
+
 def test_link_remind_replaces_old_and_opened_counter(client, monkeypatch):
     monkeypatch.setattr(linkintel, "fetch_page_meta", lambda u, timeout=8: {
         "title": "Cool article", "description": "d", "thumbnail": None, "text": "t", "ok": True})

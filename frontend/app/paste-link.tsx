@@ -8,14 +8,17 @@ import { Text, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, useInvalidateAll } from "@/src/lib/api";
+import { api, useInvalidateAll, useLinkFolders, useLinks } from "@/src/lib/api";
 import { KIND_ICON, KIND_LABEL, REMIND_PRESETS, detectLinkKind, looksLikeUrl, extractSharedUrl, parseTags } from "@/src/lib/format";
 import { AppHeader, Card, ChipRow, Icon, PrimaryButton } from "@/src/components/ui";
+import { FolderPicker } from "@/src/components/folder-picker";
+import { LibraryRow } from "@/src/components/library";
+import { cleanFolderName, listLinkFolders } from "@/src/lib/link-folders";
 import { FormScroll, TextField } from "@/src/components/form";
 import { font, makeStyles, useTheme } from "@/src/theme";
 
 const KIND_HINT: Record<string, string> = {
-  github: "Repo details, language, stars and a few small use cases will be added, and it goes into your GitHub section.",
+  github: "SubMind can add the repository language, stars, and practical use cases.",
   instagram: "Public captions are used when available. Add the caption or a transcript to get detailed topic tags when Instagram blocks access.",
   youtube: "Title and channel are read, then it is summarised and tagged.",
   article: "The page is read, summarised and tagged. Pricing or offer pages also go to your inbox.",
@@ -25,7 +28,12 @@ export default function PasteLink() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const {url:sharedUrl}=useLocalSearchParams<{url?:string}>();
+  const { url: sharedUrl, folder } = useLocalSearchParams<{ url?: string; folder?: string }>();
+  const [destination, setDestination] = useState(cleanFolderName(folder));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const links = useLinks();
+  const folderNames = useLinkFolders();
+  const folders = listLinkFolders(links.data ?? [], folderNames.data ?? []).map(item => item.name);
   const insets = useSafeAreaInsets();
   const invalidate = useInvalidateAll();
   const [url, setUrl] = useState(typeof sharedUrl==="string"?(extractSharedUrl(sharedUrl)||sharedUrl):"");
@@ -69,12 +77,14 @@ export default function PasteLink() {
   const save = useMutation({
     mutationFn: () => api.ingestLink(url.trim(), "share", note, {
       tags: parseTags(tags),
+      ...(destination ? { saved_folder: destination } : {}),
       ...(kind === "instagram" && caption.trim() ? { caption_text: caption.trim() } : {}),
       ...(kind === "instagram" && transcript.trim() ? { video_transcript: transcript.trim() } : {}),
       ...(days !== null ? { remind_in_days: days } : {}),
     }),
     onSuccess: (res) => {
       invalidate();
+      if (res.folder_error) return;
       router.replace(res?.inbox ? "/(tabs)/inbox" : (`/link/${res.link_id}` as never));
     },
   });
@@ -91,10 +101,14 @@ export default function PasteLink() {
 
   return (
     <View style={styles.container}>
-      <AppHeader title="Paste link" back />
+      <AppHeader title="Save a link" back />
       <FormScroll>
         <TextField label="Link" value={url} onChangeText={setUrl} placeholder="https://github.com/… or an Instagram reel" keyboardType="url" testID="link-url" />
         <PrimaryButton title="Paste from clipboard" icon="content-paste" variant="secondary" onPress={paste} testID="link-paste" />
+        <Card style={{ padding: 0 }}>
+          <LibraryRow icon="folder-outline" title="Save to folder" subtitle={destination || "Automatic · by source"}
+            folder onPress={() => setPickerOpen(true)} testID="save-link-folder" />
+        </Card>
 
         {kind ? (
           <Card style={styles.detected} testID="link-detected">
@@ -129,10 +143,23 @@ export default function PasteLink() {
       </FormScroll>
       <KeyboardStickyView>
         <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
-          <PrimaryButton title="Save link" icon="bookmark-plus-outline" onPress={() => save.mutate()} loading={save.isPending} disabled={!url.trim()} testID="link-save" />
+          {save.data?.folder_error ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.hint}>{save.data.folder_error}</Text>
+              <PrimaryButton title="Open saved link" icon="bookmark-outline"
+                onPress={() => router.replace({ pathname: "/link/[id]", params: { id: String(save.data.link_id) } })} />
+            </>
+          ) : (
+            <PrimaryButton title="Save link" icon="bookmark-plus-outline" onPress={() => save.mutate()}
+              loading={save.isPending} disabled={!url.trim()} testID="link-save" />
+          )}
           {save.isError ? <Text style={[styles.hint, { color: colors.error, marginTop: 6 }]}>{(save.error as Error)?.message||"Could not save. Please check the URL."}</Text> : null}
         </View>
       </KeyboardStickyView>
+      {pickerOpen ? (
+        <FolderPicker title="Save to folder" folders={folders} value={destination} close={() => setPickerOpen(false)}
+          onChange={name => { setDestination(name); setPickerOpen(false); }} />
+      ) : null}
     </View>
   );
 }
@@ -143,5 +170,5 @@ const useStyles = makeStyles((colors) => ({
   detectedTitle: { ...font.light, color: colors.onSurface, fontSize: 22 },
   hint: { color: colors.onSurfaceTertiary, fontSize: 13, lineHeight: 18, marginTop: 2 },
   label: { color: colors.onSurfaceTertiary, fontSize: 13, fontWeight: "700", marginLeft: 4 },
-  bar: { paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  bar: { width: "100%", maxWidth: 740, alignSelf: "center", paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
 }));

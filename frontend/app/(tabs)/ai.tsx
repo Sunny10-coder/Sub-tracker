@@ -2,20 +2,17 @@ import { useMutation } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
-import { Alert } from "react-native";
 import { getVault } from "@/src/lib/local-vault";
 import { isGoalQuery, recommendToolsForGoal } from "@/src/lib/tool-goal-matcher";
 import { chat as directChat } from "@/src/lib/direct-providers";
 import { useAISelection, AIProviderSwitcher } from "@/src/components/ai-provider-switcher";
 import * as Clipboard from "expo-clipboard";
-import { ActivityIndicator, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/lib/api";
 import { AppHeader, Icon } from "@/src/components/ui";
 import { font, makeStyles, useTheme } from "@/src/theme";
-import { TAB_BAR_SPACE } from "./_layout";
 
 const SUGGESTIONS = [
   "When do I need to cancel what?",
@@ -35,7 +32,6 @@ export default function AskAI() {
   const styles = useStyles();
   const {ask}=useLocalSearchParams<{ask?:string}>();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   useEffect(()=>{if(typeof ask==="string"&&ask.trim())setInput(ask.trim());},[ask]);
@@ -140,8 +136,8 @@ export default function AskAI() {
       <KeyboardAvoidingView behavior="translate-with-padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
         {messages.length === 0 ? (
           <View style={styles.emptyWrap}>
-            <View style={styles.aiOrb}><Icon name="robot-happy" size={44} color={colors.onAccent} /></View>
-            <Text style={styles.emptyTitle}>ask me anything</Text>
+            <View style={styles.aiOrb}><Icon name="robot-happy" size={38} color={colors.brandPrimary} /></View>
+            <Text style={styles.emptyTitle}>Ask me anything</Text>
             <Text style={styles.emptySub}>I answer from your subscriptions, mail ids, promo codes, saved links and reminders. Tap a question or type your own.</Text>
             <View style={styles.suggestions}>
               {SUGGESTIONS.slice(0, 6).map((q) => (
@@ -196,7 +192,7 @@ export default function AskAI() {
           {followUps.map(q=><Pressable key={q} onPress={()=>send(q)} style={styles.quickChip}>
             <Text style={styles.quickText}>{q}</Text></Pressable>)}
         </ScrollView>:null}
-        <View style={[styles.inputBar, { paddingBottom: insets.bottom + TAB_BAR_SPACE - 6 }]}>
+        <View style={[styles.inputBar, { paddingBottom: 8 }]}>
           <View style={styles.inputWrap}>
             <TextInput
               testID="ai-input"
@@ -224,25 +220,25 @@ export default function AskAI() {
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
   emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
-  aiOrb: { width: 92, height: 92, backgroundColor: colors.accentPink, alignItems: "center", justifyContent: "center", marginBottom: 8 },
+  aiOrb: { width: 72, height: 72, borderRadius: 20, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center", marginBottom: 8 },
   emptyTitle: { ...font.light, color: colors.onSurface, fontSize: 32 },
   emptySub: { color: colors.muted, fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 8 },
   suggestions: { gap: 6, width: "100%", marginTop: 8 },
-  suggestion: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 14, paddingVertical: 14, minHeight: 48 },
+  suggestion: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 14, paddingVertical: 14, minHeight: 48 },
   suggestionText: { color: colors.onSurfaceSecondary, fontSize: 15, fontWeight: "500", flex: 1 },
   bubble: { maxWidth: "88%", paddingHorizontal: 14, paddingVertical: 11 },
-  userBubble: { alignSelf: "flex-end", backgroundColor: colors.brandPrimary },
-  aiBubble: { alignSelf: "flex-start", backgroundColor: colors.surfaceSecondary },
+  userBubble: { alignSelf: "flex-end", borderRadius: 14, backgroundColor: colors.brandPrimary },
+  aiBubble: { alignSelf: "flex-start", borderRadius: 14, backgroundColor: colors.surfaceSecondary },
   bubbleText: { fontSize: 15, lineHeight: 22 },
   copyBtn: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 8, minHeight: 28 },
   copyText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
   quickRow: { flexGrow: 0, borderTopWidth: 1, borderTopColor: colors.border },
   quickContent: { gap: 6, paddingHorizontal: 12, paddingVertical: 8 },
-  quickChip: { backgroundColor: colors.surfaceSecondary, paddingHorizontal: 12, minHeight: 36, justifyContent: "center" },
+  quickChip: { borderRadius: 12, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 12, minHeight: 36, justifyContent: "center" },
   quickText: { color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "500" },
   inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingTop: 8, backgroundColor: colors.surface },
-  inputWrap: { flex: 1, flexDirection: "row", alignItems: "flex-end", backgroundColor: colors.surfaceSecondary, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, minHeight: 48 },
+  inputWrap: { flex: 1, borderRadius: 12, flexDirection: "row", alignItems: "flex-end", backgroundColor: colors.surfaceSecondary, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, minHeight: 48 },
   input: { flex: 1, color: colors.onSurface, fontSize: 16, maxHeight: 120, paddingVertical: 8 },
-  micBtn: { width: 42, height: 42, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
-  sendBtn: { width: 48, height: 48, backgroundColor: colors.accentPink, alignItems: "center", justifyContent: "center" },
+  micBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
+  sendBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.accentPink, alignItems: "center", justifyContent: "center" },
 }));

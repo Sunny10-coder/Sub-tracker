@@ -17,16 +17,17 @@ export function Icon({ name, size = 22, color }: { name: any; size?: number; col
   return <MaterialDesignIcons name={name} size={size} color={color ?? colors.onSurface} />;
 }
 
-// Metro page header: tiny app label, then a big light lowercase title.
 export function AppHeader({
   title,
   subtitle,
   back,
+  onBack,
   right,
 }: {
   title: string;
   subtitle?: string;
   back?: boolean;
+  onBack?: () => void;
   right?: React.ReactNode;
 }) {
   const styles = useStyles();
@@ -37,13 +38,12 @@ export function AppHeader({
     <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
       <View style={styles.headerRow}>
         {back ? (
-          <Pressable onPress={() => router.back()} hitSlop={12} testID="header-back" accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
+          <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace("/(tabs)"))} hitSlop={8} testID="header-back" accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
             <Icon name="arrow-left" size={22} color={colors.onSurface} />
           </Pressable>
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text style={styles.appLabel}>SUBMIND</Text>
-          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title.toLowerCase()}</Text>
+          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
           {subtitle ? <Text style={styles.headerSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         {right}
@@ -189,7 +189,7 @@ export function SectionLabel({ children, right }: { children: React.ReactNode; r
   const styles = useStyles();
   return (
     <View style={styles.sectionRow}>
-      <Text style={styles.sectionLabel} accessibilityRole="header">{String(children).toLowerCase()}</Text>
+      <Text style={styles.sectionLabel} accessibilityRole="header">{typeof children === "string" ? children.charAt(0).toUpperCase() + children.slice(1) : children}</Text>
       {right}
     </View>
   );
@@ -216,25 +216,26 @@ export function CategoryDot({ category, size = 40 }: { category?: string; size?:
   };
   const c = palette[category || "Other"] || colors.borderStrong;
   return (
-    <View style={{ width: size, height: size, backgroundColor: c, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: 12, backgroundColor: c, alignItems: "center", justifyContent: "center" }}>
       <Icon name={icons[category || "Other"] || "shape"} size={size * 0.5} color={colors.onAccent} />
     </View>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  header: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingBottom: 12 },
+  header: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingBottom: 14, paddingTop: 8, width: "100%", maxWidth: 920, alignSelf: "center" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   backBtn: {
-    width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.onSurface,
+    width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary,
     alignItems: "center", justifyContent: "center",
   },
-  appLabel: { color: colors.muted, fontSize: 12, fontWeight: "700", letterSpacing: 2.5 },
-  headerTitle: { ...font.light, color: colors.onSurface, fontSize: 42, lineHeight: 50, letterSpacing: -0.5 },
+  headerTitle: { ...font.display, color: colors.onSurface, fontSize: 33, lineHeight: 42, letterSpacing: -0.7 },
   headerSubtitle: { color: colors.muted, fontSize: 14, marginTop: 0 },
   card: {
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: 0,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: 16,
   },
   btn: {
@@ -242,9 +243,9 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderRadius: 0,
-    borderWidth: 2,
-    minHeight: 50,
+    borderRadius: 12,
+    borderWidth: 1,
+    minHeight: 48,
     paddingVertical: 12,
     paddingHorizontal: 20,
   },
@@ -252,27 +253,27 @@ const useStyles = makeStyles((colors) => ({
   chipRow: { flexGrow: 0 },
   chipRowContent: { gap: 8, paddingHorizontal: 20, alignItems: "center" },
   chip: {
-    minHeight: 40,
+    minHeight: 38,
     justifyContent: "center",
     paddingHorizontal: 16,
-    borderRadius: 0,
+    borderRadius: 18,
     backgroundColor: colors.surfaceSecondary,
-    borderWidth: 2,
-    borderColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
     flexShrink: 0,
   },
-  chipActive: { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary },
+  chipActive: { backgroundColor: colors.brandSoft, borderColor: colors.brandPrimary },
   chipText: { color: colors.onSurfaceTertiary, fontSize: 14, fontWeight: "600" },
-  chipTextActive: { color: colors.onBrandPrimary },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 0, alignSelf: "flex-start" },
+  chipTextActive: { color: colors.brandPrimary },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: "flex-start" },
   badgeText: { fontSize: 12, fontWeight: "700" },
-  empty: { alignItems: "center", justifyContent: "center", paddingVertical: 60, paddingHorizontal: 32, gap: 10 },
+  empty: { alignItems: "center", justifyContent: "center", paddingVertical: 38, paddingHorizontal: 32, gap: 10 },
   emptyIcon: {
-    width: 72, height: 72, borderRadius: 0, borderWidth: 2, borderColor: colors.brandPrimary,
+    width: 62, height: 62, borderRadius: 18, backgroundColor: colors.brandSoft,
     alignItems: "center", justifyContent: "center", marginBottom: 6,
   },
-  emptyTitle: { ...font.light, color: colors.onSurface, fontSize: 26, textAlign: "center" },
+  emptyTitle: { ...font.display, color: colors.onSurface, fontSize: 25, textAlign: "center" },
   emptyMsg: { color: colors.muted, fontSize: 14, textAlign: "center", lineHeight: 20 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 },
-  sectionLabel: { ...font.light, color: colors.onSurface, fontSize: 26 },
+  sectionLabel: { color: colors.onSurface, fontSize: 19, fontWeight: "700" },
 }));

@@ -278,6 +278,10 @@ export const api = {
   inboxAction: (id: string, b: any) => req<any>(`/inbox/${id}/action`, { method: "POST", body: JSON.stringify(b) }),
   removeInbox: (id: string) => req<any>(`/inbox/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
+  linkFolders: () => localRequest<string[]>("/link-folders"),
+  createLinkFolder: (name: string) => localRequest<{ id: string; name: string }>("/link-folders", {
+    method: "POST", body: JSON.stringify({ name }),
+  }),
   links: (source?: string) => req<any[]>(`/links${source && source !== "All" ? `?source=${encodeURIComponent(source)}` : ""}`),
   linkTags: () => localRequest<{ tag: string; count: number }[]>("/links/tags"),
   notes: () => localRequest<any[]>("/notes"),
@@ -292,6 +296,11 @@ export const api = {
   linkRemind: (id: string, b: { days?: number; date?: string; title?: string }) =>
     req<any>(`/links/${id}/remind`, { method: "POST", body: JSON.stringify(b) }),
   updateLink: (id: string, b: any) => req<any>(`/links/${id}`, { method: "PATCH", body: JSON.stringify(b) }),
+  moveLink: async (id: string, name: string) => {
+    const link = await api.updateLink(id, { saved_folder: name });
+    if (link?.saved_folder !== name) throw Error("Could not move this link. Try again.");
+    return link;
+  },
   deleteLink: (id: string) => req<any>(`/links/${id}`, { method: "DELETE" }),
 
   watchlist: () => req<any[]>("/watchlist"),
@@ -351,12 +360,20 @@ export const api = {
     return summary;
   },
   ingestLink: async (url:string,source="share",text="",
-    extra:{tags?:string[];remind_in_days?:number;caption_text?:string;video_transcript?:string}={}) => {
+    extra:{tags?:string[];remind_in_days?:number;caption_text?:string;video_transcript?:string;saved_folder?:string}={}) => {
     // Never hold up saving a bookmark because an external site or AI API fails.
     const item=await req<any>("/ingest/link",{method:"POST",body:JSON.stringify({url,source,text,...extra})});
     if(item?.link_id){
+      const id = String(item.link_id);
+      // Older servers can ignore saved_folder on ingest but still accept link edits.
+      if (extra.saved_folder !== undefined && item.link?.saved_folder !== extra.saved_folder) {
+        try {
+          item.link = await api.moveLink(id, extra.saved_folder);
+        } catch {
+          return { ...item, folder_error: "Link saved. Open it to retry choosing a folder." };
+        }
+      }
       try{
-        const id=String(item.link_id);
         const changedContext=!!(extra.caption_text?.trim()||extra.video_transcript?.trim());
         if(changedContext){
           const updates:Record<string,string>={};
@@ -450,6 +467,7 @@ export const useSubscriptions = (status?: string, category?: string) =>
 export const useSubscription = (id: string) =>
   useQuery({ queryKey: ["subscription", id], queryFn: () => api.subscription(id), enabled: !!id });
 export const useInbox = (tab: string) => useQuery({ queryKey: ["inbox", tab], queryFn: () => api.inbox(tab) });
+export const useLinkFolders = () => useQuery({ queryKey: ["link-folders"], queryFn: api.linkFolders });
 export const useLinks = (source?: string) => useQuery({ queryKey: ["links", source], queryFn: () => api.links(source) });
 export const useLinkTags = () => useQuery({ queryKey: ["linkTags"], queryFn: api.linkTags });
 export const useInboxItem = (id: string) => useQuery({ queryKey: ["inboxItem", id], queryFn: () => api.inboxItem(id), enabled: !!id });
@@ -467,7 +485,7 @@ export function useInvalidateAll() {
     // Refresh local widget immediately. React Query refetch refreshes it again
     // with any optional remote subscription and link data.
     void refreshHomeWidget();
-    ["notes", "insights", "subscriptions", "subscription", "account", "inbox", "links", "linkTags", "watchlist", "reminders", "graph", "memory", "inboxItem", "link", "smart-overview", "local-accounts", "archived-subscriptions", "local-vault-dashboard", "local-prompts", "local-mailboxes", "local-review", "local-promos", "local-sources", "local-findings", "local-price-history", "local-link-reminder"].forEach((k) =>
+    ["notes", "insights", "subscriptions", "subscription", "account", "inbox", "links", "link-folders", "linkTags", "watchlist", "reminders", "graph", "memory", "inboxItem", "link", "smart-overview", "local-accounts", "archived-subscriptions", "local-vault-dashboard", "local-prompts", "local-mailboxes", "local-review", "local-promos", "local-sources", "local-findings", "local-price-history", "local-link-reminder"].forEach((k) =>
       qc.invalidateQueries({ queryKey: [k] }),
     );
   };

@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from "expo-router";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
@@ -16,7 +17,8 @@ export default function Notes() {
   const [editing,setEditing]=useState<string|null>(null);
   const [body,setBody]=useState("");
   const [title,setTitle]=useState("");
-  const [editingOpen,setEditingOpen]=useState(false);
+  const { new: newNote } = useLocalSearchParams<{ new?: string }>();
+  const [editingOpen, setEditingOpen] = useState(newNote === "1");
 
   const reset=()=>{
     setEditing(null);setBody("");setTitle("");setEditingOpen(false);
@@ -71,9 +73,9 @@ export default function Notes() {
           </Card>
         ) : (
           <Pressable onPress={()=>setEditingOpen(true)} accessibilityRole="button"
-            style={styles.newTile} testID="notes-create-tile">
-            <Icon name="plus" color="#FFFFFF" size={22}/>
-            <Text style={styles.newText}>add a note</Text>
+            style={styles.newNote} testID="notes-create-tile">
+            <Icon name="plus" color={colors.onBrandPrimary} size={22}/>
+            <Text style={styles.newText}>Add a note</Text>
           </Pressable>
         )}
         {(notes.data||[]).length===0&&!editingOpen?
@@ -101,15 +103,15 @@ const useStyles=makeStyles(c=>({
   container:{flex:1,backgroundColor:c.surface},
   label:{color:c.onSurfaceSecondary,fontSize:15,fontWeight:"700" as const},
   editor:{gap:10,padding:14},
-  titleInput:{backgroundColor:c.surfaceTertiary,borderWidth:1,borderColor:c.border,
+  titleInput:{backgroundColor:c.surfaceTertiary,borderRadius:10,borderWidth:1,borderColor:c.border,
     minHeight:47,padding:12,fontSize:16,color:c.onSurface},
-  bodyInput:{backgroundColor:c.surfaceTertiary,borderWidth:1,borderColor:c.border,
+  bodyInput:{backgroundColor:c.surfaceTertiary,borderRadius:10,borderWidth:1,borderColor:c.border,
     minHeight:150,padding:12,fontSize:16,color:c.onSurface},
   error:{color:c.error,fontSize:13},
   actions:{flexDirection:"row" as const,gap:8},
-  newTile:{backgroundColor:c.accentBlue,padding:18,flexDirection:"row" as const,
+  newNote:{borderRadius:12,backgroundColor:c.brandPrimary,padding:18,flexDirection:"row" as const,
     alignItems:"center" as const,gap:12},
-  newText:{color:"#FFFFFF",fontSize:19,...font.light},
+  newText:{color:c.onBrandPrimary,fontSize:19,...font.light},
   note:{backgroundColor:c.surfaceSecondary,padding:14,flexDirection:"row" as const,
     alignItems:"flex-start" as const,gap:12},
   noteTitle:{color:c.onSurface,fontSize:18,fontWeight:"700" as const},

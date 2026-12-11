@@ -1,5 +1,5 @@
 import { Tabs, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, type ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,75 +9,56 @@ import { refreshHomeWidget } from "@/src/lib/widget-sync";
 import { syncReminderNotifications } from "@/src/lib/notify";
 import { makeStyles, useTheme } from "@/src/theme";
 
-// Space that scroll content should leave at the bottom to clear the app bar.
-export const TAB_BAR_SPACE = 92;
-
-type TabMeta = { icon: string; iconActive: string; label: string };
-
-const TAB_META: Record<string, TabMeta> = {
-  index: { icon: "home-outline", iconActive: "home", label: "start" },
-  subscriptions: { icon: "wallet-outline", iconActive: "wallet", label: "plans" },
-  inbox: { icon: "inbox-arrow-down-outline", iconActive: "inbox-arrow-down", label: "inbox" },
-  ai: { icon: "robot-happy-outline", iconActive: "robot-happy", label: "ask ai" },
+const TAB_META: Record<string, { icon: string; selectedIcon: string; label: string }> = {
+  index: { icon: "folder-outline", selectedIcon: "folder", label: "Library" },
+  subscriptions: { icon: "credit-card-outline", selectedIcon: "credit-card", label: "Plans" },
+  inbox: { icon: "inbox-outline", selectedIcon: "inbox", label: "Inbox" },
+  ai: { icon: "message-processing-outline", selectedIcon: "message-processing", label: "Ask AI" },
 };
 
-// Windows Phone "application bar": circled glyphs with tiny labels underneath.
-function TabBar({ state, navigation }: any) {
+type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
+
+function TabBar({ state, navigation }: TabBarProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const review = useInbox("needs_review");
   const reviewCount = review.data?.length ?? 0;
+  const routes = state.routes.filter((route) => TAB_META[route.name]);
 
-  const routes = state.routes.filter((r: any) => TAB_META[r.name]);
-  const left = routes.slice(0, 2);
-  const right = routes.slice(2);
-
-  const renderTab = (route: any) => {
-    const idx = state.routes.findIndex((r: any) => r.key === route.key);
-    const focused = state.index === idx;
-    const meta = TAB_META[route.name];
-    const isAi = route.name === "ai";
-    // The AI tab is always filled so it is the easiest thing to spot and tap.
-    const circleStyle = isAi
-      ? { backgroundColor: colors.accentPink, borderColor: colors.accentPink }
-      : { borderColor: focused ? colors.brandPrimary : colors.borderStrong };
-    const glyph = isAi ? colors.onAccent : focused ? colors.brandPrimary : colors.onSurface;
+  const renderTab = (route: TabBarProps["state"]["routes"][number]) => {
+    const selected = state.routes[state.index]?.key === route.key;
+    const tab = TAB_META[route.name];
+    const count = route.name === "inbox" ? reviewCount : 0;
     return (
-      <Pressable
-        key={route.key}
-        testID={`tab-${route.name}`}
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityLabel={meta.label}
-        accessibilityState={{ selected: focused }}
+      <Pressable key={route.key} testID={`tab-${route.name}`} style={styles.tab}
+        accessibilityRole="tab" accessibilityLabel={count ? `${tab.label}, ${count} to review` : tab.label}
+        accessibilityState={{ selected }}
         onPress={() => {
           const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-        }}
-      >
-        <View style={[styles.circle, circleStyle]}>
-          <Icon name={focused ? meta.iconActive : meta.icon} size={22} color={glyph} />
-          {route.name === "inbox" && reviewCount > 0 ? (
-            <View style={styles.count}><Text style={styles.countText}>{reviewCount > 99 ? "99+" : reviewCount}</Text></View>
-          ) : null}
+          if (!selected && !event.defaultPrevented) navigation.navigate(route.name);
+        }}>
+        <View style={[styles.iconPill, selected && styles.selected]}>
+          <Icon name={selected ? tab.selectedIcon : tab.icon} size={22} color={selected ? colors.brandPrimary : colors.muted} />
+          {count > 0 ? <View style={styles.count}><Text style={styles.countText}>{count > 99 ? "99+" : count}</Text></View> : null}
         </View>
-        <Text style={[styles.label, focused && { color: colors.onSurface }, isAi && { color: colors.accentPink, fontWeight: "700" }]}>{meta.label}</Text>
+        <Text style={[styles.label, selected && styles.selectedLabel]}>{tab.label}</Text>
       </Pressable>
     );
   };
 
   return (
-    <View style={[styles.bar, { paddingBottom: (insets.bottom || 8) + 4 }]}>
-      {left.map(renderTab)}
-      <Pressable testID="tab-add" style={styles.tab} accessibilityRole="button" accessibilityLabel="add" onPress={() => router.push("/actions")}>
-        <View style={[styles.circle, { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary }]}>
-          <Icon name="plus" size={26} color={colors.onBrandPrimary} />
-        </View>
-        <Text style={styles.label}>add</Text>
-      </Pressable>
-      {right.map(renderTab)}
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View style={styles.barItems}>
+        {routes.slice(0, 2).map(renderTab)}
+        <Pressable testID="tab-add" style={styles.tab} accessibilityRole="button" accessibilityLabel="Add"
+          onPress={() => router.push("/actions")}>
+          <View style={[styles.iconPill, styles.add]}><Icon name="plus" size={24} color={colors.onBrandPrimary} /></View>
+          <Text style={styles.label}>Add</Text>
+        </Pressable>
+        {routes.slice(2).map(renderTab)}
+      </View>
     </View>
   );
 }
@@ -129,21 +110,17 @@ export default function TabsLayout() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  bar: {
-    position: "absolute", left: 0, right: 0, bottom: 0,
-    flexDirection: "row", justifyContent: "space-around", alignItems: "flex-start",
-    backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border,
-    paddingTop: 8,
-  },
-  tab: { alignItems: "center", gap: 3, minWidth: 64, paddingHorizontal: 4 },
-  circle: {
-    width: 44, height: 44, borderRadius: 22, borderWidth: 2,
-    alignItems: "center", justifyContent: "center",
-  },
-  label: { color: colors.muted, fontSize: 11, fontWeight: "500" },
+  bar: { backgroundColor: colors.surfaceSecondary, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 6 },
+  barItems: { width: "100%", maxWidth: 680, alignSelf: "center", flexDirection: "row" },
+  tab: { flex: 1, minHeight: 54, alignItems: "center", justifyContent: "center", gap: 3 },
+  iconPill: { minWidth: 44, height: 29, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  selected: { backgroundColor: colors.brandSoft },
+  add: { backgroundColor: colors.brandPrimary },
+  label: { color: colors.muted, fontSize: 11, fontWeight: "600" },
+  selectedLabel: { color: colors.brandPrimary, fontWeight: "800" },
   count: {
-    position: "absolute", top: -6, right: -8, minWidth: 20, height: 20, paddingHorizontal: 5,
-    borderRadius: 10, backgroundColor: colors.accentRed, alignItems: "center", justifyContent: "center",
+    position: "absolute", top: -2, right: -8, minWidth: 17, height: 17, paddingHorizontal: 3,
+    borderRadius: 9, backgroundColor: colors.error, alignItems: "center", justifyContent: "center",
   },
-  countText: { color: colors.onAccent, fontSize: 11, fontWeight: "700" },
+  countText: { color: colors.onError, fontSize: 9, fontWeight: "800" },
 }));
