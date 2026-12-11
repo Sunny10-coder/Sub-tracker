@@ -386,7 +386,7 @@ export async function localRequest<T>(path:string,opts?:RequestInit):Promise<T>{
    }else if(route.startsWith("/watchlist/")&&method==="DELETE"){
       v.watchlist=v.watchlist.filter(a=>a.id!==route.split("/")[2]);result={ok:true};
    }else if(route==="/deals/codes"&&method==="POST"){
-      const rec=normalizePromo({...data,id:"promo-"+uid()});
+      const rec=normalizePromo({created_at:nowIso(),...data,id:"promo-"+uid()});
       const existing=v.promo_codes.find(a=>normalized(a.provider)===normalized(rec.provider)
        &&normalized(a.code)===normalized(rec.code)&&string(a.account_email)===string(rec.account_email));
       if(existing)return {duplicate:true,item:existing} as T;

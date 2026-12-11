@@ -6,6 +6,7 @@ import { IconButton, LibraryRow } from "@/src/components/library";
 import { makeStyles } from "@/src/theme";
 
 const ACTIONS = [
+  { icon: "ticket-percent-outline", label: "Save promo code", href: "/add-promo-code" },
   { icon: "link-variant", label: "Paste link", href: "/paste-link" },
   { icon: "wallet-plus-outline", label: "Add subscription", href: "/add-subscription" },
   { icon: "note-plus-outline", label: "Add note", href: "/notes?new=1" },
@@ -16,6 +17,7 @@ const ACTIONS = [
   { icon: "text-box-search-outline", label: "Process subscription text", href: "/add-note" },
   { icon: "tag-plus-outline", label: "Add plan", href: "/add-plan" },
   { icon: "message-processing-outline", label: "Ask AI", href: "/(tabs)/ai" },
+  { icon: "inbox-outline", label: "Review inbox", href: "/(tabs)/inbox" },
   { icon: "apps", label: "More tools", href: "/restored-tools" },
 ] as const;
 

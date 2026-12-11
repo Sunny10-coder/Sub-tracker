@@ -1,60 +1,57 @@
-import { useState } from "react";
 import { useRouter, type Href } from "expo-router";
+import { useState } from "react";
 import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { IconButton, LibraryRow } from "@/src/components/library";
-import { Card, Icon, PrimaryButton, SectionLabel } from "@/src/components/ui";
-import { useAccounts, useArchivedSubscriptions, useLinks, useMemory, useNotes, useReminders, useSubscriptions } from "@/src/lib/api";
-import { formatDate, KIND_ICON } from "@/src/lib/format";
+import { PaperAction, PaperCard } from "@/src/components/paper";
+import { Card, Icon, SectionLabel } from "@/src/components/ui";
+import { useArchivedSubscriptions, useInbox, useInsights, useLinks, usePromoCodes, useReminders } from "@/src/lib/api";
+import { formatDate, KIND_ICON, money } from "@/src/lib/format";
 import { linkDomain } from "@/src/lib/link-folders";
-import { font, makeStyles, useTheme } from "@/src/theme";
+import { font, makeStyles, paper, useTheme } from "@/src/theme";
 
-const FOLDERS = [
-  { label: "Saved links", icon: "bookmark-outline", route: "/link-vault", tone: "accentGreen", unit: "link", testID: "tile-links" },
-  { label: "Subscriptions", icon: "credit-card-outline", route: "/(tabs)/subscriptions", tone: "accentBlue", unit: "plan", testID: "tile-subscriptions" },
-  { label: "Notes", icon: "note-text-outline", route: "/notes", tone: "accentPurple", unit: "note", testID: "tile-notes" },
-  { label: "Reminders", icon: "bell-outline", route: "/reminders", tone: "accentOrange", unit: "open reminder", testID: "tile-reminders" },
-  { label: "Accounts", icon: "account-multiple-outline", route: "/accounts", tone: "accentPink", unit: "account", testID: "tile-accounts" },
-  { label: "Offers", icon: "ticket-percent-outline", route: "/promo-vault", tone: "accentYellow", unit: "offer", testID: "tile-offers" },
+const ACTIONS = [
+  { title: "Save a promo code", description: "Keep discount codes handy", icon: "ticket-percent-outline", tone: "yellow", route: "/add-promo-code" },
+  { title: "Save a link", description: "Bookmark a page and set a reminder", icon: "link-variant", tone: "teal", route: "/paste-link" },
+  { title: "Instagram quick save", description: "Keep posts and reels worth revisiting", icon: "instagram", tone: "purple", route: "/paste-link?source=instagram" },
+  { title: "Ask AI", description: "Find answers in your saved records", icon: "robot-outline", tone: "coral", route: "/(tabs)/ai" },
 ] as const;
 
 const TOOLS = [
-  { title: "Memory", icon: "head-lightbulb-outline", route: "/memory", testID: "tile-memory" },
+  { title: "Brain map", icon: "graph-outline", route: "/tool-brain" },
+  { title: "Notes", icon: "note-text-outline", route: "/notes" },
+  { title: "Accounts", icon: "account-multiple-outline", route: "/accounts" },
+  { title: "Inbox", icon: "inbox-outline", route: "/(tabs)/inbox" },
   { title: "Watchlist", icon: "eye-outline", route: "/watchlist" },
-  { title: "Spending insights", icon: "chart-bar", route: "/insights" },
   { title: "More tools", icon: "apps", route: "/restored-tools" },
 ] as const;
 
-export default function Library() {
+export default function Home() {
   const styles = useStyles();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const codes = usePromoCodes();
   const links = useLinks();
-  const notes = useNotes();
-  const subscriptions = useSubscriptions();
   const reminders = useReminders();
   const archive = useArchivedSubscriptions();
-  const accounts = useAccounts();
-  const memory = useMemory();
-
-  const archivedIds = new Set((archive.data ?? []).map((item) => String(item.id)));
-  const upcoming = (reminders.data ?? []).filter((item) => !item.completed && !archivedIds.has(String(item.ref_id ?? "")));
-  const next = [...upcoming].sort((a, b) => String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")))[0];
-  const counts = [links.data?.length, subscriptions.data?.length, notes.data?.length, reminders.data && upcoming.length, accounts.data?.length, memory.data?.promos?.length];
-  const recent = [...(links.data ?? [])]
-    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
-    .slice(0, 4);
-  const go = (href: Href) => () => router.push(href);
-  const wide = width >= 700;
-
+  const insights = useInsights();
+  const inbox = useInbox("needs_review");
   const [refreshing, setRefreshing] = useState(false);
+  const wide = width >= 760;
+
+  const archivedIds = new Set((archive.data ?? []).map(item => String(item.id)));
+  const next = (reminders.data ?? []).filter(item => !item.completed && !archivedIds.has(String(item.ref_id ?? "")))
+    .sort((a, b) => String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")))[0];
+  const recent = [...(links.data ?? [])]
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))).slice(0, 3);
+  const go = (href: Href) => () => router.navigate(href);
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.allSettled([links, notes, subscriptions, reminders, archive, accounts, memory].map(query => query.refetch()));
+      await Promise.allSettled([codes, links, reminders, archive, insights, inbox].map(query => query.refetch()));
     } finally {
       setRefreshing(false);
     }
@@ -62,95 +59,105 @@ export default function Library() {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.topInner}>
-          <View style={styles.brand}>
-            <View style={styles.logo}><Icon name="folder-heart" size={20} color={colors.onBrandPrimary} /></View>
-            <Text style={styles.wordmark}>SubMind</Text>
-          </View>
-          <View style={styles.topActions}>
-            <IconButton label="Search library" icon="magnify" onPress={go("/search")} />
-            <IconButton label="Settings" icon="cog-outline" onPress={go("/settings")} />
-          </View>
-        </View>
-      </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}
+        showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brandPrimary} />}>
-        <View style={[styles.intro, wide && styles.introWide]}>
-          <View style={styles.introCopy}>
-            <Text accessibilityRole="header" style={styles.heading}>Your library</Text>
-            <Text style={styles.introText}>Find your links, notes, and subscriptions.</Text>
+        <View style={styles.topBar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={go("/settings")} style={styles.brand}>
+            <View style={styles.logo}><Icon name="wallet-outline" size={21} color={paper.ink} /></View>
+            <Text style={styles.wordmark}>SubMind</Text>
+          </Pressable>
+          <View style={styles.topActions}>
+            <IconButton label="Reminders" icon="bell-outline" onPress={go("/reminders")} />
+            <IconButton label="Open add menu" icon="menu" onPress={go("/actions")} testID="tab-add" />
           </View>
-          <PrimaryButton title="Save a link" icon="plus" onPress={go("/paste-link")} testID="library-save-link" />
         </View>
 
-        <Pressable accessibilityRole="button" accessibilityLabel="Open reminders" onPress={go("/reminders")}
-          style={({ pressed }) => [styles.upcoming, pressed && styles.pressed]}>
-          <View style={styles.upcomingIcon}><Icon name="calendar-clock-outline" color={colors.onSurfaceInverse} size={25} /></View>
-          <View style={styles.upcomingCopy}>
-            <Text style={styles.upcomingLabel}>Upcoming</Text>
-            <Text style={styles.upcomingTitle} numberOfLines={2}>
-              {next?.title || (reminders.isError ? "Reminders unavailable" : reminders.isPending ? "Loading reminders…" : "No open reminders")}
-            </Text>
-            {next?.due_date ? <Text style={styles.upcomingDate}>{formatDate(next.due_date)}</Text> : null}
-          </View>
-          <Icon name="arrow-right" size={21} color={colors.onSurfaceInverse} />
+        <View style={styles.intro}>
+          <Text accessibilityRole="header" style={[styles.heading, wide && styles.headingWide]}>What’s the plan today?</Text>
+          <Text style={styles.subtitle}>Keep track of subscriptions, deals, and links.</Text>
+          <View pointerEvents="none" style={styles.underline} />
+        </View>
+
+        <Pressable accessibilityRole="button" accessibilityLabel="Search SubMind" style={styles.search} onPress={go("/search")}>
+          <Icon name="magnify" size={21} color={colors.onSurface} />
+          <Text style={styles.searchText}>Search plans, promo codes, or links</Text>
         </Pressable>
 
-        <View>
-          <SectionLabel>Folders</SectionLabel>
-          <View style={styles.grid}>
-            {FOLDERS.map((folder, index) => {
-              const count = counts[index];
-              const tone = colors[folder.tone];
-              return (
-                <Pressable key={folder.route} accessibilityRole="button" accessibilityLabel={folder.label}
-                  testID={folder.testID} onPress={go(folder.route)}
-                  style={({ pressed }) => [styles.folder, { width: wide ? "32%" : "48.5%" }, pressed && styles.pressed]}>
-                  <View style={styles.folderTop}>
-                    <View style={[styles.folderIcon, { backgroundColor: tone + "20" }]}>
-                      <Icon name="folder" color={tone} size={32} />
-                      <View style={styles.folderBadge}><Icon name={folder.icon} color={colors.onSurface} size={13} /></View>
-                    </View>
-                    <Icon name="arrow-top-right" color={colors.muted} size={17} />
-                  </View>
-                  <View style={styles.folderCopy}>
-                    <Text style={styles.folderTitle}>{folder.label}</Text>
-                    {count !== undefined ? <Text style={styles.meta}>{count} {folder.unit}{count === 1 ? "" : "s"}</Text> : null}
-                  </View>
-                </Pressable>
-              );
-            })}
+        <View style={[styles.main, wide && styles.mainWide]}>
+          <View style={wide && styles.heroColumn}>
+            <PaperCard tone="orange" backing="blue" angle={3} style={styles.hero}>
+              <View pointerEvents="none" style={styles.seam} />
+              <View style={styles.heroCopy}>
+                <Text style={styles.heroLabel}>Promo code vault</Text>
+                <Text style={styles.heroNumber}>{codes.data?.length ?? (codes.isLoading ? "…" : "—")}</Text>
+                <Text style={styles.heroMeta}>{codes.data?.length === 1 ? "Saved promo code" : "Saved promo codes"}</Text>
+              </View>
+              <View pointerEvents="none" style={styles.sticker}>
+                <View style={styles.stickerCircle}>
+                  <Icon name="emoticon-happy-outline" size={36} color={paper.ink} />
+                </View>
+                <View style={styles.stickerTape} />
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open promo vault" onPress={go("/(tabs)/promos")} style={styles.heroButton}>
+                <Text style={styles.heroButtonText}>Open vault</Text>
+                <Icon name="arrow-right" size={17} color={paper.ink} />
+              </Pressable>
+            </PaperCard>
+          </View>
+          <View style={[styles.actions, wide && styles.actionsWide]}>
+            {ACTIONS.map(action => <PaperAction key={action.title} {...action} onPress={go(action.route)}
+              testID={action.route === "/paste-link" ? "library-save-link" : undefined} />)}
           </View>
         </View>
 
-        <View>
-          <SectionLabel right={
-            <Pressable accessibilityRole="button" onPress={go("/link-vault")} style={styles.textButton}>
-              <Text style={styles.textButtonLabel}>View all links</Text>
-            </Pressable>
-          }>Recently saved</SectionLabel>
-          <Card style={styles.list}>
-            {recent.length ? recent.map((link, index) => (
-              <View key={link.id} style={index > 0 && styles.separator}>
-                <LibraryRow title={link.title || linkDomain(link.url)} subtitle={linkDomain(link.url)}
-                  icon={KIND_ICON[link.kind] || "link-variant"} onPress={go({ pathname: "/link/[id]", params: { id: String(link.id) } })} />
+        <View style={[styles.summary, wide && styles.mainWide]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Monthly subscription spending" onPress={go("/insights")} style={wide && styles.summaryWide}>
+            <PaperCard tone="blue" style={styles.summaryCard}>
+              <Icon name="chart-donut" size={26} color={paper.ink} />
+              <View style={styles.summaryCopy}>
+                <Text style={styles.summaryLabel}>Monthly spend</Text>
+                <Text numberOfLines={2} style={styles.summaryText}>{insights.data ? money(insights.data.monthly_spend, insights.data.currency) : "See subscription spending"}</Text>
               </View>
-            )) : (
-              <Text style={styles.empty}>{links.isError ? "Saved links are unavailable." : links.isPending ? "Loading links…" : "Your recently saved links will appear here."}</Text>
-            )}
-          </Card>
+              <Icon name="arrow-top-right" size={19} color={paper.ink} />
+            </PaperCard>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open reminders" onPress={go("/reminders")} style={wide && styles.summaryWide}>
+            <PaperCard tone="green" style={styles.summaryCard}>
+              <Icon name="calendar-clock-outline" size={26} color={paper.ink} />
+              <View style={styles.summaryCopy}>
+                <Text style={styles.summaryLabel}>Upcoming reminder</Text>
+                <Text numberOfLines={2} style={styles.summaryText}>{next?.title || (reminders.isLoading ? "Loading…" : "Nothing scheduled")}</Text>
+                {next?.due_date ? <Text style={styles.summaryLabel}>{formatDate(next.due_date)}</Text> : null}
+              </View>
+              <Icon name="arrow-top-right" size={19} color={paper.ink} />
+            </PaperCard>
+          </Pressable>
         </View>
+
+        {recent.length ? (
+          <View>
+            <SectionLabel right={<Pressable accessibilityRole="button" onPress={go("/(tabs)/links")}>
+              <Text style={styles.sectionLink}>All saved links</Text>
+            </Pressable>}>Recently saved</SectionLabel>
+            <Card style={styles.list}>
+              {recent.map((link, index) => (
+                <View key={link.id} style={index > 0 && styles.separator}>
+                  <LibraryRow title={link.title || linkDomain(link.url)} subtitle={linkDomain(link.url)}
+                    icon={KIND_ICON[link.kind] || "link-variant"} onPress={go({ pathname: "/link/[id]", params: { id: String(link.id) } })} />
+                </View>
+              ))}
+            </Card>
+          </View>
+        ) : null}
 
         <View>
           <SectionLabel>Tools</SectionLabel>
           <Card style={styles.list}>
-            {TOOLS.map((tool, index) => (
-              <View key={tool.route} style={index > 0 && styles.separator}>
-                <LibraryRow title={tool.title} icon={tool.icon} onPress={go(tool.route)}
-                  testID={"testID" in tool ? tool.testID : undefined} />
-              </View>
-            ))}
+            {TOOLS.map((tool, index) => <View key={tool.route} style={index > 0 && styles.separator}>
+              <LibraryRow title={tool.title} icon={tool.icon} onPress={go(tool.route)}
+                subtitle={tool.title === "Inbox" && inbox.data?.length ? `${inbox.data.length} to review` : undefined} />
+            </View>)}
           </Card>
         </View>
       </ScrollView>
@@ -160,36 +167,44 @@ export default function Library() {
 
 const useStyles = makeStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.surface },
-  topBar: { borderBottomWidth: 1, borderBottomColor: colors.border },
-  topInner: { width: "100%", maxWidth: 920, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  brand: { flexDirection: "row", alignItems: "center", gap: 9 },
-  logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: colors.brandPrimary, alignItems: "center", justifyContent: "center" },
-  wordmark: { color: colors.onSurface, fontSize: 19, fontWeight: "800", letterSpacing: -0.45 },
-  topActions: { flexDirection: "row", gap: 8 },
-  content: { width: "100%", maxWidth: 920, alignSelf: "center", paddingHorizontal: 20, paddingTop: 24, paddingBottom: 34, gap: 26 },
-  intro: { alignItems: "flex-start", gap: 16 },
-  introWide: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" },
-  introCopy: { gap: 5 },
-  heading: { ...font.display, color: colors.onSurface, fontSize: 46, letterSpacing: -1.8, lineHeight: 52 },
-  introText: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  upcoming: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 18, backgroundColor: colors.surfaceInverse },
-  upcomingIcon: { width: 44, height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF1C" },
-  upcomingCopy: { flex: 1, gap: 4 },
-  upcomingLabel: { color: colors.onSurfaceInverse, fontSize: 12, fontWeight: "600" },
-  upcomingTitle: { color: colors.onSurfaceInverse, fontSize: 17, fontWeight: "700" },
-  upcomingDate: { color: colors.onSurfaceInverse, fontSize: 13 },
-  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  folder: { minHeight: 108, gap: 9, padding: 13, borderRadius: 16, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border },
-  folderTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  folderIcon: { width: 48, height: 42, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  folderBadge: { position: "absolute", right: 2, bottom: 1, padding: 2, borderRadius: 6, backgroundColor: colors.surfaceSecondary },
-  folderCopy: { gap: 3 },
-  folderTitle: { color: colors.onSurface, fontSize: 15, fontWeight: "700" },
-  meta: { color: colors.muted, fontSize: 12 },
-  textButton: { minHeight: 40, justifyContent: "center", paddingHorizontal: 3 },
-  textButtonLabel: { color: colors.brandPrimary, fontSize: 13, fontWeight: "700" },
+  content: { width: "100%", maxWidth: 920, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 30, gap: 16 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  logo: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.teal, alignItems: "center", justifyContent: "center" },
+  wordmark: { color: colors.onSurface, fontSize: 19, fontWeight: "900", letterSpacing: -0.6 },
+  topActions: { flexDirection: "row", gap: 7 },
+  intro: { gap: 3, paddingBottom: 5 },
+  heading: { ...font.display, color: colors.onSurface, fontSize: 35, lineHeight: 40, letterSpacing: -1.7 },
+  headingWide: { fontSize: 48, lineHeight: 54, letterSpacing: -2.4 },
+  subtitle: { color: colors.onSurfaceTertiary, fontSize: 14, lineHeight: 20 },
+  underline: { height: 4, width: 86, borderRadius: 3, backgroundColor: paper.blue, marginTop: 1, transform: [{ rotate: "-3deg" }] },
+  search: { backgroundColor: colors.surfaceSecondary, borderWidth: 1.5, borderColor: colors.borderStrong, borderRadius: 10,
+    boxShadow: `2px 2px 0px ${paper.peach}`, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 42, paddingHorizontal: 12 },
+  searchText: { color: colors.muted, flex: 1, fontSize: 13 },
+  main: { gap: 16, marginTop: 3 },
+  mainWide: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
+  heroColumn: { flex: 1.06, minWidth: 0 },
+  hero: { padding: 15, minHeight: 194, overflow: "hidden", alignItems: "flex-start", gap: 8 },
+  heroCopy: { width: "66%", gap: 3 },
+  heroLabel: { color: paper.ink, fontSize: 13, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.65 },
+  heroNumber: { ...font.poster, color: paper.ink, fontSize: 52, lineHeight: 61 },
+  heroMeta: { color: paper.ink, fontSize: 14, fontWeight: "700" },
+  heroButton: { flexDirection: "row", gap: 6, alignItems: "center", borderWidth: 1.5, borderColor: paper.ink,
+    backgroundColor: paper.cream, borderRadius: 8, paddingHorizontal: 10, minHeight: 38, marginTop: 3 },
+  heroButtonText: { color: paper.ink, fontSize: 13, fontWeight: "800" },
+  seam: { position: "absolute", top: -13, bottom: -15, right: "25%", borderLeftWidth: 4, borderStyle: "dashed", borderColor: paper.cream, transform: [{ rotate: "10deg" }] },
+  sticker: { position: "absolute", right: 15, top: 29, width: "30%", minWidth: 74, alignItems: "center", transform: [{ rotate: "9deg" }] },
+  stickerCircle: { backgroundColor: paper.yellow, width: 57, height: 57, borderRadius: 29, borderWidth: 2, borderColor: paper.ink, alignItems: "center", justifyContent: "center" },
+  stickerTape: { width: 56, height: 13, borderRadius: 2, backgroundColor: paper.cream, marginTop: -2, transform: [{ rotate: "-14deg" }] },
+  actions: { gap: 7 },
+  actionsWide: { flex: 1 },
+  summary: { gap: 9, marginTop: 4 },
+  summaryWide: { flex: 1 },
+  summaryCard: { minHeight: 66, gap: 11, flexDirection: "row", alignItems: "center" },
+  summaryCopy: { flex: 1, gap: 2 },
+  summaryLabel: { color: paper.ink, fontSize: 12, fontWeight: "600" },
+  summaryText: { color: paper.ink, fontSize: 17, fontWeight: "900" },
+  sectionLink: { color: colors.brandPrimary, fontSize: 13, fontWeight: "800" },
   list: { padding: 0, overflow: "hidden" },
   separator: { borderTopWidth: 1, borderTopColor: colors.divider },
-  empty: { color: colors.muted, fontSize: 14, padding: 16 },
-  pressed: { opacity: 0.72 },
 }));

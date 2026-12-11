@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, PrimaryButton } from "@/src/components/ui";
-import { font, makeStyles, useTheme } from "@/src/theme";
+import { font, makeStyles, paper } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 const SLIDES = [
@@ -18,7 +18,6 @@ const SLIDES = [
 
 export default function Onboarding() {
   const styles = useStyles();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [i, setI] = useState(0);
@@ -37,7 +36,7 @@ export default function Onboarding() {
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
       <View style={styles.hero}>
         <View style={styles.heroInner}>
-          <Icon name={s.icon} size={70} color={colors.onSurfaceInverse} />
+          <Icon name={s.icon} size={70} color={paper.ink} />
         </View>
         <Text style={styles.brand}>SubMind</Text>
       </View>
@@ -66,12 +65,12 @@ export default function Onboarding() {
 
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: 24, width: "100%", maxWidth: 600, alignSelf: "center" },
-  hero: { flex: 1, minHeight: 150, maxHeight: 320, backgroundColor: colors.surfaceInverse, borderRadius: 24, alignItems: "center", justifyContent: "center", marginTop: 16, gap: 10 },
+  hero: { flex: 1, minHeight: 150, maxHeight: 320, backgroundColor: paper.peach, borderColor: paper.ink, borderWidth: 1.5, boxShadow: `5px 6px 0px ${paper.blue}`, borderRadius: 20, alignItems: "center", justifyContent: "center", marginTop: 16, gap: 10 },
   heroInner: {
-    width: 100, height: 100, borderRadius: 22, backgroundColor: "#FFFFFF1C",
+    width: 100, height: 100, borderRadius: 22, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.yellow, transform: [{ rotate: "-5deg" }],
     alignItems: "center", justifyContent: "center",
   },
-  brand: { color: colors.onSurfaceInverse, fontSize: 25, fontWeight: "800", letterSpacing: -0.5 },
+  brand: { color: paper.ink, fontSize: 25, fontWeight: "800", letterSpacing: -0.5 },
   body: { paddingTop: 28, gap: 12 },
   title: { ...font.display, color: colors.onSurface, fontSize: 36, letterSpacing: -0.8 },
   desc: { color: colors.muted, fontSize: 16, lineHeight: 24 },

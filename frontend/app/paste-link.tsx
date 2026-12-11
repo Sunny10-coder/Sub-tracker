@@ -28,7 +28,8 @@ export default function PasteLink() {
   const styles = useStyles();
   const { colors } = useTheme();
   const router = useRouter();
-  const { url: sharedUrl, folder } = useLocalSearchParams<{ url?: string; folder?: string }>();
+  const { url: sharedUrl, folder, source } = useLocalSearchParams<{ url?: string; folder?: string; source?: string }>();
+  const instagramMode = source === "instagram";
   const [destination, setDestination] = useState(cleanFolderName(folder));
   const [pickerOpen, setPickerOpen] = useState(false);
   const links = useLinks();
@@ -101,9 +102,9 @@ export default function PasteLink() {
 
   return (
     <View style={styles.container}>
-      <AppHeader title="Save a link" back />
+      <AppHeader title={instagramMode ? "Save an Instagram post" : "Save a link"} back />
       <FormScroll>
-        <TextField label="Link" value={url} onChangeText={setUrl} placeholder="https://github.com/… or an Instagram reel" keyboardType="url" testID="link-url" />
+        <TextField label="Link" value={url} onChangeText={setUrl} placeholder={instagramMode ? "https://www.instagram.com/reel/…" : "https://example.com/…"} keyboardType="url" testID="link-url" />
         <PrimaryButton title="Paste from clipboard" icon="content-paste" variant="secondary" onPress={paste} testID="link-paste" />
         <Card style={{ padding: 0 }}>
           <LibraryRow icon="folder-outline" title="Save to folder" subtitle={destination || "Automatic · by source"}

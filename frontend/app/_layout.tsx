@@ -22,6 +22,7 @@ export default function RootLayout() {
   const { scheme, colors } = useTheme();
   // Load the Material Design Icons glyph font so icons render inside Expo Go.
   const [fontsLoaded, fontError] = useFonts({
+    Anton: require("../assets/fonts/Anton-Regular.ttf"),
     MaterialDesignIcons: require("@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf"),
   });
 

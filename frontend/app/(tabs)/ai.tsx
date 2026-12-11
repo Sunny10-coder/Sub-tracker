@@ -12,7 +12,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 import { api } from "@/src/lib/api";
 import { AppHeader, Icon } from "@/src/components/ui";
-import { font, makeStyles, useTheme } from "@/src/theme";
+import { font, makeStyles, paper, useTheme } from "@/src/theme";
 
 const SUGGESTIONS = [
   "When do I need to cancel what?",
@@ -131,14 +131,14 @@ export default function AskAI() {
 
   return (
     <View style={styles.container}>
-      <AppHeader title="Ask AI" subtitle="Your memory for subscriptions, promos and links" />
-      <AIProviderSwitcher selection={selection}/>
-      <KeyboardAvoidingView behavior="translate-with-padding" style={{ flex: 1 }} keyboardVerticalOffset={0}>
+      <AppHeader title="Ask AI" subtitle="Your savings assistant" />
+      <View style={styles.provider}><AIProviderSwitcher selection={selection}/></View>
+      <KeyboardAvoidingView behavior="translate-with-padding" style={styles.chatLayout} keyboardVerticalOffset={0}>
         {messages.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <View style={styles.aiOrb}><Icon name="robot-happy" size={38} color={colors.brandPrimary} /></View>
+          <ScrollView style={styles.thread} contentContainerStyle={styles.emptyWrap} keyboardShouldPersistTaps="handled">
+            <View style={styles.aiOrb}><Icon name="robot-happy-outline" size={38} color={paper.ink} /></View>
             <Text style={styles.emptyTitle}>Ask me anything</Text>
-            <Text style={styles.emptySub}>I answer from your subscriptions, mail ids, promo codes, saved links and reminders. Tap a question or type your own.</Text>
+            <Text style={styles.emptySub}>Ask about renewals, promo codes, or a link you saved.</Text>
             <View style={styles.suggestions}>
               {SUGGESTIONS.slice(0, 6).map((q) => (
                 <Pressable key={q} style={styles.suggestion} testID={`suggest-${q}`} onPress={() => send(q)} accessibilityRole="button">
@@ -147,9 +147,10 @@ export default function AskAI() {
                 </Pressable>
               ))}
             </View>
-          </View>
+          </ScrollView>
         ) : (
           <FlatList
+            style={styles.thread}
             ref={listRef}
             data={messages}
             keyExtractor={(_, i) => String(i)}
@@ -163,7 +164,7 @@ export default function AskAI() {
                 ) : (
                   <>
                     {/* selectable: long-press to select and copy any part of an answer */}
-                    <Text selectable style={[styles.bubbleText, { color: item.role === "user" ? colors.onBrandPrimary : colors.onSurfaceSecondary }]}>{item.text}</Text>
+                    <Text selectable style={[styles.bubbleText, { color: item.role === "user" ? paper.ink : colors.onSurfaceSecondary }]}>{item.text}</Text>
                     {item.role === "ai" && item.text ? (
                       <Pressable onPress={() => copyMsg(item.text, index)} hitSlop={10} style={styles.copyBtn} accessibilityRole="button" accessibilityLabel="Copy answer">
                         <Icon name={copiedIdx === index ? "check" : "content-copy"} size={15} color={colors.muted} />
@@ -192,10 +193,11 @@ export default function AskAI() {
           {followUps.map(q=><Pressable key={q} onPress={()=>send(q)} style={styles.quickChip}>
             <Text style={styles.quickText}>{q}</Text></Pressable>)}
         </ScrollView>:null}
-        <View style={[styles.inputBar, { paddingBottom: 8 }]}>
+        <View style={styles.inputBar}>
           <View style={styles.inputWrap}>
             <TextInput
               testID="ai-input"
+              accessibilityLabel="Ask a question"
               style={styles.input}
               placeholder={transcribing ? "Transcribing…" : "Ask: when do I cancel…?"}
               placeholderTextColor={colors.muted}
@@ -204,12 +206,12 @@ export default function AskAI() {
               multiline
               onSubmitEditing={() => send()}
             />
-            <Pressable testID="ai-mic" onPress={recording ? stopRecording : startRecording} style={[styles.micBtn, recording && { backgroundColor: colors.error }]}>
+            <Pressable testID="ai-mic" accessibilityRole="button" accessibilityLabel={recording ? "Stop recording" : "Record a question"} onPress={recording ? stopRecording : startRecording} style={[styles.micBtn, recording && { backgroundColor: colors.error }]}>
               {transcribing ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Icon name={recording ? "stop" : "microphone"} size={20} color={recording ? colors.onError : colors.brandPrimary} />}
             </Pressable>
           </View>
-          <Pressable testID="ai-send" onPress={() => send()} disabled={!input.trim() || chat.isPending} style={[styles.sendBtn, { opacity: !input.trim() || chat.isPending ? 0.5 : 1 }]}>
-            <Icon name="send" size={20} color={colors.onAccent} />
+          <Pressable testID="ai-send" accessibilityRole="button" accessibilityLabel="Send question" onPress={() => send()} disabled={!input.trim() || chat.isPending} style={[styles.sendBtn, { opacity: !input.trim() || chat.isPending ? 0.5 : 1 }]}>
+            <Icon name="send-outline" size={20} color={paper.ink} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -219,16 +221,20 @@ export default function AskAI() {
 
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
-  emptyWrap: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 10 },
-  aiOrb: { width: 72, height: 72, borderRadius: 20, backgroundColor: colors.brandSoft, alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  emptyTitle: { ...font.light, color: colors.onSurface, fontSize: 32 },
+  chatLayout: { flex: 1, paddingHorizontal: 16 },
+  provider: { width: "100%", maxWidth: 920, alignSelf: "center" },
+  thread: { flex: 1, width: "100%", maxWidth: 880, alignSelf: "center", marginTop: 6, borderRadius: 14,
+    borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: colors.surfaceSecondary },
+  emptyWrap: { flexGrow: 1, alignItems: "center", justifyContent: "center", padding: 15, gap: 7 },
+  aiOrb: { width: 59, height: 59, borderRadius: 15, backgroundColor: paper.coral, borderWidth: 1.5, borderColor: paper.ink, alignItems: "center", justifyContent: "center", marginBottom: 8 },
+  emptyTitle: { ...font.display, color: colors.onSurface, fontSize: 25 },
   emptySub: { color: colors.muted, fontSize: 14, textAlign: "center", lineHeight: 20, marginBottom: 8 },
   suggestions: { gap: 6, width: "100%", marginTop: 8 },
-  suggestion: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 12, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 14, paddingVertical: 14, minHeight: 48 },
+  suggestion: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, borderRadius: 10, backgroundColor: colors.surfaceTertiary, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 7, minHeight: 39 },
   suggestionText: { color: colors.onSurfaceSecondary, fontSize: 15, fontWeight: "500", flex: 1 },
   bubble: { maxWidth: "88%", paddingHorizontal: 14, paddingVertical: 11 },
-  userBubble: { alignSelf: "flex-end", borderRadius: 14, backgroundColor: colors.brandPrimary },
-  aiBubble: { alignSelf: "flex-start", borderRadius: 14, backgroundColor: colors.surfaceSecondary },
+  userBubble: { alignSelf: "flex-end", borderRadius: 12, borderBottomRightRadius: 3, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.peach },
+  aiBubble: { alignSelf: "flex-start", borderRadius: 12, borderBottomLeftRadius: 3, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceTertiary },
   bubbleText: { fontSize: 15, lineHeight: 22 },
   copyBtn: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", marginTop: 8, minHeight: 28 },
   copyText: { color: colors.muted, fontSize: 12, fontWeight: "600" },
@@ -236,9 +242,9 @@ const useStyles = makeStyles((colors) => ({
   quickContent: { gap: 6, paddingHorizontal: 12, paddingVertical: 8 },
   quickChip: { borderRadius: 12, backgroundColor: colors.surfaceSecondary, paddingHorizontal: 12, minHeight: 36, justifyContent: "center" },
   quickText: { color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "500" },
-  inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: 12, paddingTop: 8, backgroundColor: colors.surface },
-  inputWrap: { flex: 1, borderRadius: 12, flexDirection: "row", alignItems: "flex-end", backgroundColor: colors.surfaceSecondary, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, minHeight: 48 },
+  inputBar: { flexDirection: "row", alignItems: "flex-end", gap: 8, width: "100%", maxWidth: 880, alignSelf: "center", paddingVertical: 8, backgroundColor: colors.surface },
+  inputWrap: { flex: 1, borderRadius: 14, borderWidth: 1.5, borderColor: colors.borderStrong, flexDirection: "row", alignItems: "flex-end", backgroundColor: colors.surfaceSecondary, paddingLeft: 14, paddingRight: 4, paddingVertical: 4, minHeight: 48 },
   input: { flex: 1, color: colors.onSurface, fontSize: 16, maxHeight: 120, paddingVertical: 8 },
   micBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.surfaceTertiary, alignItems: "center", justifyContent: "center" },
-  sendBtn: { width: 48, height: 48, borderRadius: 12, backgroundColor: colors.accentPink, alignItems: "center", justifyContent: "center" },
+  sendBtn: { width: 48, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.peach, alignItems: "center", justifyContent: "center" },
 }));

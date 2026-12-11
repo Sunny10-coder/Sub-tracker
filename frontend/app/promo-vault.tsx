@@ -1,18 +1,26 @@
-import { LibraryStat } from "@/src/components/library";
-import { useTheme } from "@/src/theme";
+import { IconButton } from "@/src/components/library";
+import { PaperCard, PaperClip, PaperTabs } from "@/src/components/paper";
+import { font, makeStyles, paper, useTheme } from "@/src/theme";
 import { useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput, View, ActivityIndicator } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import { api, useInvalidateAll, usePromoCodes, usePromoFindings, usePromoSources } from "@/src/lib/api";
 import { expiryFromText } from "@/src/lib/vault-intelligence";
-import { AppHeader, Icon } from "@/src/components/ui";
+import { AppHeader, EmptyState, Icon, Loading, PrimaryButton } from "@/src/components/ui";
+import { formatDate } from "@/src/lib/format";
 import { key } from "@/src/lib/direct-providers";
 
 type Mode="saved"|"sources"|"discover";
-const MODES:{id:Mode;title:string}[]=[{id:"saved",title:"Saved"},{id:"sources",title:"Monitor"},{id:"discover",title:"Discover"}];
+const MODES = [
+  { key: "saved", label: "Saved", tone: "yellow" },
+  { key: "sources", label: "Monitor", tone: "teal" },
+  { key: "discover", label: "Discover", tone: "purple" },
+] as const;
+const NO_RECORDS: any[] = [];
+const codeExpiry = (record: any) => record.expiry_date || record.expires_at || record.valid_until;
 const OFFER_RE=/(?:promo|discount|coupon|giveaway|offer|free credits?|free trial|voucher|limited time|deal|sale|redeem|save \d+%)/i;
 const btn=(backgroundColor:string):any=>({backgroundColor,paddingHorizontal:15,paddingVertical:14,borderRadius:9,alignItems:"center",justifyContent:"center",flexDirection:"row",gap:8});
 function remaining(date:unknown):number|null {
@@ -22,28 +30,47 @@ function remaining(date:unknown):number|null {
  return Math.round((t-today)/86400000);
 }
 export default function PromoVault() {
+ return <PromoCodes />;
+}
+
+export function PromoCodes({ tab = false }: { tab?: boolean }) {
  const { colors } = useTheme();
+ const styles = useStyles();
  const input:any={backgroundColor:colors.surfaceTertiary,borderRadius:9,paddingHorizontal:13,paddingVertical:13,color:colors.onSurface,fontSize:14};
  const dim:any={color:colors.muted,fontSize:12,lineHeight:19};
- const card:any={backgroundColor:colors.surfaceSecondary,borderWidth:1,borderColor:colors.border,borderRadius:13,padding:15,gap:11};
+ const card:any={backgroundColor:colors.surfaceSecondary,borderWidth:1.5,borderColor:colors.border,borderRadius:13,padding:15,gap:11};
  const router=useRouter(),insets=useSafeAreaInsets(),invalidate=useInvalidateAll();
  const codes=usePromoCodes(),sources=usePromoSources(),findings=usePromoFindings();
  const [mode,setMode]=useState<Mode>("saved");
  const [provider,setProvider]=useState("");
  const [keywords,setKeywords]=useState("");
- const [q,setQ]=useState("");
+ const { q: initialQuery } = useLocalSearchParams<{ q?: string }>();
+ const [q,setQ]=useState(typeof initialQuery === "string" ? initialQuery : "");
+ const [copied,setCopied]=useState("");
+ const [copyError,setCopyError]=useState("");
  const [busy,setBusy]=useState("");
  const [message,setMessage]=useState("");
  const [results,setResults]=useState<any[]>([]);
- const [scannedSources,setScannedSources]=useState<string[]>([]);
- const sourceList=sources.data||[],codeList=codes.data||[],findingList=findings.data||[];
- const expiring=[...codeList,...findingList].filter((x:any)=>{
-  const days=remaining(x.expiry_date||x.expires_at||x.valid_until);
-  return days!==null&&days>=0&&days<=7;
- }).length;
- const saved=useMemo(()=>[...codeList.map((c:any)=>({...c,kind:"coupon"})),...findingList.map((f:any)=>({...f,kind:"finding"}))]
-   .filter((x:any)=>!q.trim()||[x.provider,x.title,x.code,x.description,x.discount_text].join(" ").toLowerCase().includes(q.toLowerCase()))
-   .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))),[codeList,findingList,q]);
+ const sourceList = sources.data ?? NO_RECORDS;
+ const codeList = codes.data ?? NO_RECORDS;
+ const findingList = findings.data ?? NO_RECORDS;
+ const saved = useMemo(() => [
+   ...codeList.map(c => ({ ...c, kind: "coupon" })),
+   ...findingList.map(f => ({ ...f, kind: "finding" })),
+ ].filter(item => !q.trim() || [item.provider, item.title, item.code, item.description, item.discount_text]
+   .join(" ").toLowerCase().includes(q.trim().toLowerCase()))
+   .sort((a,b) => String(b.created_at || "").localeCompare(String(a.created_at || ""))), [codeList, findingList, q]);
+ const feature = saved.find(item => item.code && (remaining(codeExpiry(item)) ?? 0) >= 0) ?? saved.find(item => item.code);
+ const copy = async (item: { id: string; code: string }) => {
+   setCopyError("");
+   try {
+     if (!await Clipboard.setStringAsync(item.code)) throw Error("Clipboard unavailable");
+     setCopied(item.id);
+   } catch {
+     setCopyError("Couldn’t copy the code. Try again or select it to copy.");
+   }
+ };
+ const addCode = () => router.push("/add-promo-code");
  const refresh=()=>{invalidate();codes.refetch();sources.refetch();findings.refetch()};
  const addSource=async()=>{
   if(!provider.trim())return;
@@ -85,7 +112,6 @@ export default function PromoVault() {
      const items=data.items||[];
      const added=await saveResults(items,source);
      setResults(items);
-     setScannedSources(v=>[source.id,...v.filter(x=>x!==source.id)]);
      await api.updatePromoSource(source.id,{last_checked_at:new Date().toISOString(),last_result_count:items.length});
      refresh();
      setMessage(items.length+" results checked for "+source.provider+". "+added+" new source-backed offers saved for review. All offers remain unverified.");
@@ -114,29 +140,19 @@ export default function PromoVault() {
  };
  const remainingLabel=(date:any)=>{
    const d=remaining(date);
-   return d===null?"Expiry not confirmed":d<0?"Expired "+Math.abs(d)+" days ago":d===0?"Expires today":d<=7?"Expires in "+d+" days":"Expires "+String(date);
+   return d===null?"Expiry not confirmed":d<0?"Expired "+Math.abs(d)+" days ago":d===0?"Expires today":d<=7?"Expires in "+d+" days":"Expires "+formatDate(date);
  };
  return <View style={{flex:1,backgroundColor:colors.surface}}>
-  <AppHeader title="Offers" back />
+  <AppHeader title="Promo code vault" subtitle="Your saved discounts and offers" back={!tab}
+    right={<IconButton icon="plus" label="Add promo code" onPress={addCode} />} />
   <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-    contentContainerStyle={{width:"100%",maxWidth:920,alignSelf:"center",paddingHorizontal:15,paddingBottom:insets.bottom+55,gap:13}}>
-   <Text style={{...dim,letterSpacing:0.2}}>Offers, giveaways, redeemable codes and expiry dates. Every source stays visible.</Text>
-   <View style={{flexDirection:"row",gap:8}}>
-     <LibraryStat label="Codes" value={codeList.length} />
-     <LibraryStat label="Offers" value={findingList.length} />
-     <LibraryStat label="Ending soon" value={expiring} />
-   </View>
-   <View style={{flexDirection:"row",gap:7}}>
-    {MODES.map(tab=><Pressable key={tab.id} onPress={()=>setMode(tab.id)}
-      style={{flex:1,alignItems:"center",paddingVertical:13,borderRadius:8,backgroundColor:mode===tab.id?colors.brandSoft:colors.surfaceTertiary}}>
-      <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:12}}>{tab.title}</Text>
-    </Pressable>)}
-   </View>
+    contentContainerStyle={[styles.page, { paddingBottom: (tab ? 0 : insets.bottom) + 26 }]}>
+   <PaperTabs items={MODES} selected={mode} onSelect={next => setMode(next as Mode)} />
    {message?<Text style={{color:colors.brandPrimary,fontSize:12,lineHeight:18}}>{message}</Text>:null}
    {mode==="sources"?<>
       <View style={card}>
        <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:20}}>Monitor a source</Text>
-       <Text style={dim}>Track a provider, specific website or offer category. A live search is performed only when you tap Scan. It doesn't continuously run while the app is closed.</Text>
+       <Text style={dim}>Track a provider, specific website or offer category. A live search is performed only when you tap Scan. Run another scan when you need fresh results.</Text>
        <TextInput value={provider} onChangeText={setProvider} style={input} placeholder="Provider e.g. Higgsfield, Replit, Seedance" placeholderTextColor={colors.muted}/>
        <TextInput value={keywords} onChangeText={setKeywords} style={input} placeholder="Keywords, optional: student, 50%, free credits" placeholderTextColor={colors.muted}/>
        <Pressable disabled={!provider.trim()||!!busy} onPress={addSource} style={btn(colors.brandSoft)}>
@@ -169,37 +185,54 @@ export default function PromoVault() {
         </View>
       )}
    </>:null}
-   {mode==="saved"?<>
-     <TextInput value={q} onChangeText={setQ} placeholder="Search codes, providers or saved offers…" placeholderTextColor={colors.muted} style={input}/>
-     <Text style={{color:colors.muted,fontSize:12}}>{saved.length} SAVED ITEMS · UNVERIFIED UNTIL CHECKED AT SOURCE</Text>
-     {!saved.length?<View style={card}>
-       <Icon name="ticket-percent-outline" size={40} color={colors.accentPurple}/>
-       <Text style={{color:colors.onSurface,fontSize:19,fontWeight:"700"}}>Your promo collection</Text>
-       <Text style={dim}>Gmail promotions and discovered offers appear here after scanning. Use Monitor to add selected providers or Discover to browse current offers.</Text>
-       <Pressable onPress={()=>setMode("sources")} style={btn(colors.brandSoft)}><Text style={{color:colors.onSurface,fontWeight:"700"}}>Add a source</Text></Pressable>
-     </View>:saved.map((c:any)=><View key={c.id+"-"+c.kind} style={{...card,borderColor:c.kind==="coupon"?colors.folder:colors.border}}>
-       <View style={{flexDirection:"row",gap:10,alignItems:"center"}}>
-        <Icon name={c.kind==="coupon"?"ticket-percent":"gift-outline"} size={25} color={c.kind==="coupon"?colors.accentPurple:colors.accentPink}/>
-        <Text style={{color:colors.onSurface,flex:1,fontSize:17,fontWeight:"700"}}>{c.provider||c.title||"Saved offer"}</Text>
-        <Text style={{color:colors.muted,fontSize:10,fontWeight:"700"}}>Unverified</Text>
-       </View>
-       {c.kind==="finding"&&c.title?<Text style={{color:colors.onSurface,fontWeight:"700",fontSize:14,lineHeight:19}}>{c.title}</Text>:null}
-       {c.code?<Pressable onPress={()=>Clipboard.setStringAsync(c.code)} style={{backgroundColor:colors.surfaceTertiary,padding:13,borderRadius:8,flexDirection:"row",justifyContent:"space-between"}}>
-        <Text style={{color:colors.muted,fontSize:18,fontWeight:"700",letterSpacing:1}}>{c.code}</Text><Icon name="content-copy" color={colors.brandPrimary}/>
-       </Pressable>:null}
-       {c.discount_text||c.description?<Text style={dim}>{c.discount_text||c.description}</Text>:null}
-       <View style={{flexDirection:"row",alignItems:"center",gap:8}}>
-         <Icon name="calendar-alert-outline" color={remaining(c.expiry_date||c.expires_at||c.valid_until)!==null&&remaining(c.expiry_date||c.expires_at||c.valid_until)!<=7?colors.warning:colors.muted} size={18}/>
-         <Text style={{color:colors.warning,fontSize:12,fontWeight:"800"}}>{remainingLabel(c.expiry_date||c.expires_at||c.valid_until)}</Text>
-       </View>
-       <Text style={{color:colors.muted,fontSize:11}}>Source: {c.source_name||c.source||"unknown"} · {String(c.created_at||"").slice(0,10)}</Text>
-       {c.source_url?<Pressable onPress={()=>openSource(c.source_url)} style={btn(colors.surfaceTertiary)}>
-        <Icon name="open-in-new" color={colors.brandPrimary} size={20}/>
-        <Text style={{color:colors.onSurface,fontWeight:"700"}}>Verify source & terms</Text>
-       </Pressable>:null}
-     </View>)}
-     <Pressable onPress={()=>setMode("sources")} style={btn(colors.surfaceTertiary)}><Icon name="radar" color={colors.brandPrimary}/><Text style={{color:colors.onSurface,fontWeight:"700"}}>Manage monitored sources</Text></Pressable>
-   </>:null}
+   {mode === "saved" ? <>
+     <View style={styles.search}>
+       <Icon name="magnify" size={20} />
+       <TextInput value={q} onChangeText={setQ} placeholder="Search promo codes & offers" accessibilityLabel="Search promo codes"
+         placeholderTextColor={colors.muted} style={styles.searchInput} />
+     </View>
+     {feature ? (
+       <PaperCard backing="yellow" angle={-2} style={styles.ticket}>
+         <PaperClip tone="peach" />
+         <Text style={styles.ticketProvider}>{feature.provider || "Saved promo code"}</Text>
+         <Text selectable numberOfLines={2} style={styles.ticketCode}>{feature.code}</Text>
+         {feature.discount_text ? <Text style={styles.ticketDiscount}>{feature.discount_text}</Text> : null}
+         <View style={styles.perforation} />
+         <View style={styles.ticketFooter}>
+           <PrimaryButton title={copied === feature.id ? "Copied" : "Copy code"} icon={copied === feature.id ? "check" : "content-copy"}
+             onPress={() => void copy(feature)} style={styles.ticketCopy} testID="promo-copy-feature" />
+           <Text style={styles.ticketExpiry}>{codeExpiry(feature) ? remainingLabel(codeExpiry(feature)) : "Expiry unknown"}</Text>
+         </View>
+         {feature.source_url ? <Pressable accessibilityRole="button" onPress={() => openSource(feature.source_url)}>
+           <Text style={styles.sourceLink}>Check terms at source</Text>
+         </Pressable> : null}
+       </PaperCard>
+     ) : null}
+     {copyError ? <Text accessibilityRole="alert" style={{ color: colors.error }}>{copyError}</Text> : null}
+     {codes.isLoading || findings.isLoading ? <Loading /> : !saved.length ? (
+       <EmptyState icon="ticket-percent-outline" title={q.trim() ? "No matching promo codes" : "No promo codes yet"}
+         message={q.trim() ? undefined : "Add a code you want to keep for checkout."} />
+     ) : saved.filter(item => item !== feature).map(item => (
+       <PaperCard key={item.id + "-" + item.kind} style={styles.record}>
+         <View style={styles.recordHeading}>
+           <View style={styles.recordIcon}><Icon name={item.code ? "ticket-percent-outline" : "gift-outline"} color={paper.ink} size={20} /></View>
+           <View style={{ flex: 1 }}>
+             <Text selectable style={styles.recordTitle}>{item.code || item.title || item.provider || "Saved offer"}</Text>
+             <Text style={styles.recordMeta}>{[item.provider, item.discount_text || item.description].filter(Boolean).join(" · ")}</Text>
+           </View>
+           {item.code ? (
+             <IconButton icon={copied === item.id ? "check" : "content-copy"} label={copied === item.id ? "Copied" : `Copy ${item.code}`}
+               onPress={() => void copy(item)} />
+           ) : null}
+         </View>
+         {codeExpiry(item) ? <Text style={styles.recordMeta}>{remainingLabel(codeExpiry(item))}</Text> : null}
+         {item.source_url ? <Pressable accessibilityRole="button" onPress={() => openSource(item.source_url)}>
+           <Text style={styles.sourceLink}>Check terms at source</Text>
+         </Pressable> : null}
+       </PaperCard>
+     ))}
+     <PrimaryButton variant="secondary" title="Add a promo code" icon="plus" onPress={addCode} testID="promo-add" />
+   </> : null}
    {mode==="discover"?<>
      <View style={card}>
        <Text style={{color:colors.onSurface,fontSize:18,fontWeight:"700"}}>Search live offers</Text>
@@ -217,12 +250,32 @@ export default function PromoVault() {
          <Text style={{color:colors.onSurface,fontWeight:"800",fontSize:15}}>{r.title}</Text>
          <Text style={dim} numberOfLines={3}>{r.description}</Text>
          <View style={{flexDirection:"row",gap:9,alignItems:"center"}}>
-           <Text style={{color:colors.accentPink,fontWeight:"800",fontSize:11}}>WEB RESULT · UNVERIFIED</Text>
+           <Text style={{color:colors.accentPink,fontWeight:"800",fontSize:11}}>Web result · Unverified</Text>
            <Icon name="open-in-new" color={colors.brandPrimary} size={17}/>
          </View>
        </Pressable>)}
    </>:null}
-   <Text style={{...dim,fontSize:10,textAlign:"center"}}>Search requires a connected API key and an internet connection. Continuous monitoring needs an optional automation. Offers never count as verified until you confirm them.</Text>
   </ScrollView>
  </View>;
 }
+
+const useStyles = makeStyles(colors => ({
+  page: { width: "100%", maxWidth: 780, alignSelf: "center", paddingHorizontal: 20, paddingTop: 3, gap: 13 },
+  search: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 43, paddingHorizontal: 10,
+    borderColor: colors.borderStrong, borderWidth: 1.5, borderRadius: 10, backgroundColor: colors.surfaceSecondary },
+  searchInput: { flex: 1, minWidth: 0, paddingVertical: 8, fontSize: 14, color: colors.onSurface },
+  ticket: { borderStyle: "dashed", borderWidth: 1.8, alignItems: "center", paddingHorizontal: 14, gap: 6, marginTop: 1 },
+  ticketProvider: { color: colors.onSurface, fontSize: 13, fontWeight: "800" },
+  ticketCode: { ...font.poster, color: colors.onSurface, fontSize: 43, lineHeight: 49, letterSpacing: 1.4, textAlign: "center" },
+  ticketDiscount: { color: colors.muted, fontSize: 13, textAlign: "center" },
+  perforation: { alignSelf: "stretch", borderBottomWidth: 1.5, borderStyle: "dashed", borderColor: colors.divider, marginVertical: 2 },
+  ticketFooter: { alignSelf: "stretch", flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  ticketCopy: { paddingHorizontal: 10, minHeight: 38, paddingVertical: 7 },
+  ticketExpiry: { color: colors.muted, flexShrink: 1, fontSize: 12, textAlign: "right" },
+  record: { padding: 10, gap: 5 },
+  recordHeading: { flexDirection: "row", alignItems: "center", gap: 10 },
+  recordIcon: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: 9, backgroundColor: paper.peach },
+  recordTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "900" },
+  recordMeta: { color: colors.muted, fontSize: 12, lineHeight: 17 },
+  sourceLink: { color: colors.brandPrimary, fontSize: 12, fontWeight: "800", paddingVertical: 4 },
+}));

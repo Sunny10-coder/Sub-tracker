@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { font, makeStyles, useTheme } from "@/src/theme";
+import { font, makeStyles, paper, useTheme } from "@/src/theme";
 
 export function Icon({ name, size = 22, color }: { name: any; size?: number; color?: string }) {
   const { colors } = useTheme();
@@ -31,7 +31,6 @@ export function AppHeader({
   right?: React.ReactNode;
 }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   return (
@@ -39,11 +38,11 @@ export function AppHeader({
       <View style={styles.headerRow}>
         {back ? (
           <Pressable onPress={onBack ?? (() => router.canGoBack() ? router.back() : router.replace("/(tabs)"))} hitSlop={8} testID="header-back" accessibilityRole="button" accessibilityLabel="Back" style={styles.backBtn}>
-            <Icon name="arrow-left" size={22} color={colors.onSurface} />
+            <Icon name="arrow-left" size={22} color={paper.ink} />
           </Pressable>
         ) : null}
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle} numberOfLines={1} accessibilityRole="header">{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
+          <Text style={styles.headerTitle} numberOfLines={2} accessibilityRole="header">{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
           {subtitle ? <Text style={styles.headerSubtitle} numberOfLines={1}>{subtitle}</Text> : null}
         </View>
         {right}
@@ -69,7 +68,7 @@ export function PrimaryButton({ title, onPress, icon, disabled, loading, variant
   const { colors } = useTheme();
   const outline = variant === "secondary";
   const fills: Record<string, { bg: string; fg: string }> = {
-    primary: { bg: colors.brandPrimary, fg: colors.onBrandPrimary },
+    primary: { bg: paper.peach, fg: paper.ink },
     mint: { bg: colors.brandSecondary, fg: colors.onBrandSecondary },
     peach: { bg: colors.brandTertiary, fg: colors.onBrandTertiary },
     secondary: { bg: "transparent", fg: colors.onSurface },
@@ -84,7 +83,7 @@ export function PrimaryButton({ title, onPress, icon, disabled, loading, variant
       accessibilityLabel={title}
       style={({ pressed }) => [
         styles.btn,
-        { backgroundColor: bg, borderColor: outline ? colors.borderStrong : bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        { backgroundColor: bg, borderColor: outline ? colors.borderStrong : variant === "primary" ? paper.ink : bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
         style,
       ]}
     >
@@ -226,15 +225,15 @@ const useStyles = makeStyles((colors) => ({
   header: { backgroundColor: colors.surface, paddingHorizontal: 20, paddingBottom: 14, paddingTop: 8, width: "100%", maxWidth: 920, alignSelf: "center" },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   backBtn: {
-    width: 44, height: 44, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceSecondary,
+    width: 44, height: 44, borderRadius: 11, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.peach,
     alignItems: "center", justifyContent: "center",
   },
-  headerTitle: { ...font.display, color: colors.onSurface, fontSize: 33, lineHeight: 42, letterSpacing: -0.7 },
+  headerTitle: { ...font.display, color: colors.onSurface, fontSize: 31, lineHeight: 35, letterSpacing: -1.3 },
   headerSubtitle: { color: colors.muted, fontSize: 14, marginTop: 0 },
   card: {
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 13,
+    borderWidth: 1.5,
     borderColor: colors.border,
     padding: 16,
   },
@@ -244,12 +243,12 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
     gap: 8,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: 1.5,
     minHeight: 48,
     paddingVertical: 12,
     paddingHorizontal: 20,
   },
-  btnText: { fontSize: 16, fontWeight: "600" },
+  btnText: { fontSize: 15, fontWeight: "800" },
   chipRow: { flexGrow: 0 },
   chipRowContent: { gap: 8, paddingHorizontal: 20, alignItems: "center" },
   chip: {
@@ -258,13 +257,13 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: 16,
     borderRadius: 18,
     backgroundColor: colors.surfaceSecondary,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     flexShrink: 0,
   },
-  chipActive: { backgroundColor: colors.brandSoft, borderColor: colors.brandPrimary },
+  chipActive: { backgroundColor: paper.peach, borderColor: paper.ink },
   chipText: { color: colors.onSurfaceTertiary, fontSize: 14, fontWeight: "600" },
-  chipTextActive: { color: colors.brandPrimary },
+  chipTextActive: { color: paper.ink, fontWeight: "800" },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, alignSelf: "flex-start" },
   badgeText: { fontSize: 12, fontWeight: "700" },
   empty: { alignItems: "center", justifyContent: "center", paddingVertical: 38, paddingHorizontal: 32, gap: 10 },

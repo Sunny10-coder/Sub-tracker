@@ -60,7 +60,7 @@ const useStyles = makeStyles((colors) => ({
   input: {
     backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
     paddingHorizontal: 16,
     paddingVertical: 14,
