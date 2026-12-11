@@ -1,179 +1,164 @@
-import { useRouter } from "expo-router";
-import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useRouter, type Href } from "expo-router";
+import { useState } from "react";
+import { Pressable, RefreshControl, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { TAB_BAR_SPACE } from "./_layout";
-import { useInbox, useInsights, useLinks, useMemory, useReminders, useWatchlist, useSubscriptions, useAccounts, useArchivedSubscriptions } from "@/src/lib/api";
-import { cancelByLabel, formatDate, money } from "@/src/lib/format";
-import { Icon, Loading, SectionLabel } from "@/src/components/ui";
-import { Tile, TileBig, TileLine, TileMid, useTileSize } from "@/src/components/tiles";
-import { font, makeStyles, useTheme } from "@/src/theme";
+import { IconButton, LibraryRow } from "@/src/components/library";
+import { PaperAction, PaperCard } from "@/src/components/paper";
+import { Card, Icon, SectionLabel } from "@/src/components/ui";
+import { useArchivedSubscriptions, useInbox, useInsights, useLinks, usePromoCodes, useReminders } from "@/src/lib/api";
+import { formatDate, KIND_ICON, money } from "@/src/lib/format";
+import { linkDomain } from "@/src/lib/link-folders";
+import { font, makeStyles, paper, useTheme } from "@/src/theme";
 
-const AI_PROMPTS = [
-  "When do I cancel Spotify?",
-  "Which email is my Netflix on?",
-  "What renews this month?",
-  "Do I have any promo codes?",
-];
-
-const SMALL_TILES = [
-  { icon: "magnify", label: "search", href: "/search", key: "accentOrange" },
-  { icon: "camera", label: "scan", href: "/scan?mode=camera", key: "accentRed" },
-  { icon: "link-variant", label: "save link", href: "/paste-link", key: "accentPink" },
-  { icon: "apps", label: "more tools", href: "/restored-tools", key: "accentYellow" },
+const ACTIONS = [
+  { title: "Save a promo code", description: "Keep discount codes handy", icon: "ticket-percent-outline", tone: "yellow", route: "/add-promo-code" },
+  { title: "Save a link", description: "Bookmark a page and set a reminder", icon: "link-variant", tone: "teal", route: "/paste-link" },
+  { title: "Instagram quick save", description: "Keep posts and reels worth revisiting", icon: "instagram", tone: "purple", route: "/paste-link?source=instagram" },
+  { title: "Ask AI", description: "Find answers in your saved records", icon: "robot-outline", tone: "coral", route: "/(tabs)/ai" },
 ] as const;
 
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "good morning";
-  return h < 18 ? "good afternoon" : "good evening";
-}
+const TOOLS = [
+  { title: "Brain map", icon: "graph-outline", route: "/tool-brain" },
+  { title: "Notes", icon: "note-text-outline", route: "/notes" },
+  { title: "Accounts", icon: "account-multiple-outline", route: "/accounts" },
+  { title: "Inbox", icon: "inbox-outline", route: "/(tabs)/inbox" },
+  { title: "Watchlist", icon: "eye-outline", route: "/watchlist" },
+  { title: "More tools", icon: "apps", route: "/restored-tools" },
+] as const;
 
-export default function Start() {
+export default function Home() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { pad, gap, square } = useTileSize();
-
-  const ins = useInsights();
-  const mem = useMemory();
-  const review = useInbox("needs_review");
+  const codes = usePromoCodes();
   const links = useLinks();
-  const watch = useWatchlist();
-  const currentPlans=useSubscriptions();
-  const serviceAccounts=useAccounts();
-  const history=useArchivedSubscriptions();
-  const rems = useReminders();
+  const reminders = useReminders();
+  const archive = useArchivedSubscriptions();
+  const insights = useInsights();
+  const inbox = useInbox("needs_review");
+  const [refreshing, setRefreshing] = useState(false);
+  const wide = width >= 760;
 
-  const go = (href: string) => () => router.push(href as never);
-  const refetchAll = () => { ins.refetch(); mem.refetch(); review.refetch(); links.refetch(); watch.refetch(); currentPlans.refetch(); serviceAccounts.refetch(); history.refetch(); rems.refetch(); };
-  const refreshing = ins.isFetching || mem.isFetching;
-
-  const cur = ins.data?.currency || "AED";
-  const radar: any[] = mem.data?.cancel_radar ?? [];
-  const promos: any[] = mem.data?.promos ?? [];
-  const reviewItems: any[] = review.data ?? [];
-  const allLinks: any[] = links.data ?? [];
-  const archivedIds = new Set((history.data ?? []).map((s: any) => String(s.id)));
-  const upcoming = (rems.data ?? [])
-    .filter((r: any) => !r.completed && !archivedIds.has(String(r.ref_id ?? "")))
-    .sort((a: any, b: any) => String(a.due_date ?? "").localeCompare(String(b.due_date ?? "")))
-    .slice(0, 4);
-  const activeCount = (currentPlans.data ?? []).filter((s: any) =>
-    ["Active", "Trial"].includes(String(s.status ?? ""))).length;
-  const historyCount = history.data?.length ?? 0;
-  const renewalsCount = ins.data?.renewals_30d?.length ?? 0;
-  const accounts: any[] = mem.data?.accounts_by_email ?? [];
-  const missing: any[] = mem.data?.missing_info ?? [];
-  const urgent = mem.data?.urgent_count ?? 0;
-
-  const today = new Date();
-  const dateStr = today.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
-
-  if (ins.isLoading && !ins.data) return <View style={styles.container}><Loading /></View>;
+  const archivedIds = new Set((archive.data ?? []).map(item => String(item.id)));
+  const next = (reminders.data ?? []).filter(item => !item.completed && !archivedIds.has(String(item.ref_id ?? "")))
+    .sort((a, b) => String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")))[0];
+  const recent = [...(links.data ?? [])]
+    .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))).slice(0, 3);
+  const go = (href: Href) => () => router.navigate(href);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.allSettled([codes, links, reminders, archive, insights, inbox].map(query => query.refetch()));
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
-    <View style={styles.container}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: TAB_BAR_SPACE + insets.bottom + 8 }}
+    <View style={styles.screen}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.content, { paddingTop: insets.top + 14 }]}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refetchAll} tintColor={colors.brandPrimary} />}
-      >
-        <View style={[styles.head, { paddingHorizontal: pad + 8 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.appLabel}>SUBMIND</Text>
-            <Text style={styles.title} accessibilityRole="header">start</Text>
-            <Text style={styles.date}>{greeting()} · {dateStr}</Text>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brandPrimary} />}>
+        <View style={styles.topBar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" onPress={go("/settings")} style={styles.brand}>
+            <View style={styles.logo}><Icon name="wallet-outline" size={21} color={paper.ink} /></View>
+            <Text style={styles.wordmark}>SubMind</Text>
+          </Pressable>
+          <View style={styles.topActions}>
+            <IconButton label="Reminders" icon="bell-outline" onPress={go("/reminders")} />
+            <IconButton label="Open add menu" icon="menu" onPress={go("/actions")} testID="tab-add" />
           </View>
         </View>
 
-        <View style={[styles.grid, { paddingHorizontal: pad, gap }]}>
-          {/* Lumia live tiles remain square and animated; detail screens and
-              infrequently used tools stay one tap away instead of being repeated. */}
-          <View style={[styles.row, { gap }]}>
-            <Tile title="my memory" icon="head-snowflake-outline" color={colors.accentPurple}
-              onPress={go("/memory")} testID="tile-memory" delay={900}
-              faces={[
-                <View key="missing"><TileBig>{missing.length}</TileBig><TileLine>{missing.length === 1 ? "record needs" : "records need"} a detail</TileLine></View>,
-                <View key="urgent"><TileBig>{urgent}</TileBig><TileLine>urgent cancellation deadlines</TileLine></View>,
-              ]} />
-            <Tile title="saved links" icon="bookmark-multiple" color={colors.accentGreen}
-              onPress={go("/link-vault")} testID="tile-links" delay={1500}
-              faces={[
-                <View key="total"><TileBig>{allLinks.length}</TileBig><TileLine>saved references</TileLine></View>,
-                ...allLinks.slice(0, 2).map((l: any) =>
-                  <View key={l.id}><TileLine strong>{l.title || "Saved link"}</TileLine><TileLine>{l.collection || l.source || "Library"}</TileLine></View>),
-              ]} />
-          </View>
-
-          <View style={[styles.row, { gap }]}>
-            <Tile title="subscriptions" icon="wallet-outline" color={colors.accentBlue}
-              onPress={go("/(tabs)/subscriptions")} testID="tile-subscriptions" delay={550}
-              faces={[
-                <View key="active"><TileBig>{activeCount}</TileBig><TileLine>active and trial plans</TileLine></View>,
-                <View key="monthly"><TileLine strong>{money(ins.data?.monthly_spend, cur)}</TileLine>
-                  <TileLine>{ins.data?.spend_is_partial ? "monthly in "+cur+" · other currencies in Insights" : "monthly spending in "+cur}</TileLine></View>,
-                <View key="renew"><TileBig>{renewalsCount}</TileBig><TileLine>renewals within 30 days</TileLine></View>,
-              ]} />
-            <Tile title="accounts" icon="account-multiple-outline" color={colors.accentGreen}
-              onPress={go("/accounts")} testID="tile-accounts" delay={950}
-              faces={[
-                <View key="services"><TileBig>{serviceAccounts.data?.length ?? 0}</TileBig><TileLine>registered accounts</TileLine></View>,
-                <View key="history"><TileBig>{historyCount}</TileBig><TileLine>cancelled or expired plans in history</TileLine></View>,
-              ]} />
-          </View>
-
-          <Tile wide title="reminders" icon="bell-ring-outline" color={colors.accentOrange}
-            onPress={go("/reminders")} testID="tile-reminders" delay={400} height={square * 0.62}
-            faces={upcoming.length
-              ? upcoming.map((r: any) => <View key={r.id}><TileLine strong>{formatDate(r.due_date)}</TileLine><TileLine>{r.title}</TileLine></View>)
-              : [<View key="clear"><TileLine strong>nothing due</TileLine><TileLine>tap to set a reminder</TileLine></View>]} />
-
-          <View style={[styles.row, { gap }]}>
-            <Tile title="offers" icon="ticket-percent-outline" color={colors.accentYellow}
-              onPress={go("/promo-vault")} testID="tile-offers" delay={700}
-              faces={promos.length ? [
-                <View key="count"><TileBig>{promos.length}</TileBig><TileLine>saved promo codes</TileLine></View>,
-                ...promos.slice(0, 2).map((p: any) =>
-                  <View key={p.id || p.code}><TileLine strong>{p.provider || "Offer"}</TileLine><TileLine>{p.days_left == null ? "Open offers for details" : p.days_left + " days left"}</TileLine></View>),
-              ] : [<View key="empty"><TileBig>0</TileBig><TileLine>saved promotional offers</TileLine></View>]} />
-            <Tile title="inbox" icon="inbox-arrow-down-outline" color={colors.accentPink}
-              onPress={go("/(tabs)/inbox")} testID="tile-inbox" delay={1200}
-              badge={reviewItems.length > 0 ? reviewItems.length : null}
-              faces={[
-                <View key="count"><TileBig>{reviewItems.length}</TileBig><TileLine>items to review</TileLine></View>,
-                ...reviewItems.slice(0, 2).map((item: any) =>
-                  <View key={item.id}><TileLine strong>{item.extraction?.provider || item.extraction?.product || "New finding"}</TileLine><TileLine>review before adding</TileLine></View>),
-              ]} />
-          </View>
-
-          <View style={[styles.smallWrap, { gap }]}>
-            {SMALL_TILES.map((t) => (
-              <Tile key={t.label} small title={t.label} icon={t.icon} color={(colors as any)[t.key]}
-                onPress={go(t.href)} testID={`small-${t.label}`} />
-            ))}
-          </View>
+        <View style={styles.intro}>
+          <Text accessibilityRole="header" style={[styles.heading, wide && styles.headingWide]}>What’s the plan today?</Text>
+          <Text style={styles.subtitle}>Keep track of subscriptions, deals, and links.</Text>
+          <View pointerEvents="none" style={styles.underline} />
         </View>
 
-        {/* Dashboard strip: the next things to act on */}
-        <View style={[styles.section, { paddingHorizontal: pad + 8 }]}>
-          <SectionLabel right={<Text style={styles.link} onPress={go("/memory")} accessibilityRole="link">see all</Text>}>{"don't miss"}</SectionLabel>
-          {radar.length === 0 ? (
-            <Text style={styles.muted}>Nothing is due. When you add a subscription, SubMind tells you when and where to cancel and which mail id it is on.</Text>
-          ) : (
-            radar.slice(0, 3).map((c) => (
-              <Pressable key={c.id} onPress={go(`/subscription/${c.id}`)} style={styles.row2} testID={`dm-${c.id}`}>
-                <View style={[styles.bar, { backgroundColor: c.urgency === "later" ? colors.accentBlue : c.urgency === "soon" ? colors.accentOrange : colors.accentRed }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>{c.provider} · {cancelByLabel(c.days_left, c.cancel_by)}</Text>
-                  <Text style={styles.rowSub} selectable>{money(c.price, c.currency || cur)} {c.is_trial ? "after trial" : "next charge"} · {c.account_email || "mail id not saved"}</Text>
-                  <Text style={styles.rowSub} numberOfLines={1}>{c.where.url ? c.where.url.replace(/^https?:\/\//, "") : c.where.steps}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search SubMind" style={styles.search} onPress={go("/search")}>
+          <Icon name="magnify" size={21} color={colors.onSurface} />
+          <Text style={styles.searchText}>Search plans, promo codes, or links</Text>
+        </Pressable>
+
+        <View style={[styles.main, wide && styles.mainWide]}>
+          <View style={wide && styles.heroColumn}>
+            <PaperCard tone="orange" backing="blue" angle={3} style={styles.hero}>
+              <View pointerEvents="none" style={styles.seam} />
+              <View style={styles.heroCopy}>
+                <Text style={styles.heroLabel}>Promo code vault</Text>
+                <Text style={styles.heroNumber}>{codes.data?.length ?? (codes.isLoading ? "…" : "—")}</Text>
+                <Text style={styles.heroMeta}>{codes.data?.length === 1 ? "Saved promo code" : "Saved promo codes"}</Text>
+              </View>
+              <View pointerEvents="none" style={styles.sticker}>
+                <View style={styles.stickerCircle}>
+                  <Icon name="emoticon-happy-outline" size={36} color={paper.ink} />
                 </View>
-                <Icon name="chevron-right" size={20} color={colors.muted} />
+                <View style={styles.stickerTape} />
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open promo vault" onPress={go("/(tabs)/promos")} style={styles.heroButton}>
+                <Text style={styles.heroButtonText}>Open vault</Text>
+                <Icon name="arrow-right" size={17} color={paper.ink} />
               </Pressable>
-            ))
-          )}
+            </PaperCard>
+          </View>
+          <View style={[styles.actions, wide && styles.actionsWide]}>
+            {ACTIONS.map(action => <PaperAction key={action.title} {...action} onPress={go(action.route)}
+              testID={action.route === "/paste-link" ? "library-save-link" : undefined} />)}
+          </View>
+        </View>
+
+        <View style={[styles.summary, wide && styles.mainWide]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Monthly subscription spending" onPress={go("/insights")} style={wide && styles.summaryWide}>
+            <PaperCard tone="blue" style={styles.summaryCard}>
+              <Icon name="chart-donut" size={26} color={paper.ink} />
+              <View style={styles.summaryCopy}>
+                <Text style={styles.summaryLabel}>Monthly spend</Text>
+                <Text numberOfLines={2} style={styles.summaryText}>{insights.data ? money(insights.data.monthly_spend, insights.data.currency) : "See subscription spending"}</Text>
+              </View>
+              <Icon name="arrow-top-right" size={19} color={paper.ink} />
+            </PaperCard>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Open reminders" onPress={go("/reminders")} style={wide && styles.summaryWide}>
+            <PaperCard tone="green" style={styles.summaryCard}>
+              <Icon name="calendar-clock-outline" size={26} color={paper.ink} />
+              <View style={styles.summaryCopy}>
+                <Text style={styles.summaryLabel}>Upcoming reminder</Text>
+                <Text numberOfLines={2} style={styles.summaryText}>{next?.title || (reminders.isLoading ? "Loading…" : "Nothing scheduled")}</Text>
+                {next?.due_date ? <Text style={styles.summaryLabel}>{formatDate(next.due_date)}</Text> : null}
+              </View>
+              <Icon name="arrow-top-right" size={19} color={paper.ink} />
+            </PaperCard>
+          </Pressable>
+        </View>
+
+        {recent.length ? (
+          <View>
+            <SectionLabel right={<Pressable accessibilityRole="button" onPress={go("/(tabs)/links")}>
+              <Text style={styles.sectionLink}>All saved links</Text>
+            </Pressable>}>Recently saved</SectionLabel>
+            <Card style={styles.list}>
+              {recent.map((link, index) => (
+                <View key={link.id} style={index > 0 && styles.separator}>
+                  <LibraryRow title={link.title || linkDomain(link.url)} subtitle={linkDomain(link.url)}
+                    icon={KIND_ICON[link.kind] || "link-variant"} onPress={go({ pathname: "/link/[id]", params: { id: String(link.id) } })} />
+                </View>
+              ))}
+            </Card>
+          </View>
+        ) : null}
+
+        <View>
+          <SectionLabel>Tools</SectionLabel>
+          <Card style={styles.list}>
+            {TOOLS.map((tool, index) => <View key={tool.route} style={index > 0 && styles.separator}>
+              <LibraryRow title={tool.title} icon={tool.icon} onPress={go(tool.route)}
+                subtitle={tool.title === "Inbox" && inbox.data?.length ? `${inbox.data.length} to review` : undefined} />
+            </View>)}
+          </Card>
         </View>
       </ScrollView>
     </View>
@@ -181,19 +166,45 @@ export default function Start() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  container: { flex: 1, backgroundColor: colors.surface },
-  head: { flexDirection: "row", alignItems: "flex-end", paddingBottom: 14 },
-  appLabel: { color: colors.muted, fontSize: 12, fontWeight: "700", letterSpacing: 2.5 },
-  title: { ...font.thin, color: colors.onSurface, fontSize: 64, lineHeight: 70, letterSpacing: -1 },
-  date: { color: colors.muted, fontSize: 14, marginTop: 2 },
-  grid: { flexDirection: "column" },
-  row: { flexDirection: "row" },
-  smallWrap: { flexDirection: "row", flexWrap: "wrap" },
-  section: { marginTop: 28 },
-  link: { color: colors.brandPrimary, fontSize: 15, fontWeight: "600" },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  row2: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surfaceSecondary, marginBottom: 6, paddingRight: 12 },
-  bar: { width: 6, alignSelf: "stretch" },
-  rowTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "600", paddingTop: 10 },
-  rowSub: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  screen: { flex: 1, backgroundColor: colors.surface },
+  content: { width: "100%", maxWidth: 920, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 30, gap: 16 },
+  topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  logo: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.teal, alignItems: "center", justifyContent: "center" },
+  wordmark: { color: colors.onSurface, fontSize: 19, fontWeight: "900", letterSpacing: -0.6 },
+  topActions: { flexDirection: "row", gap: 7 },
+  intro: { gap: 3, paddingBottom: 5 },
+  heading: { ...font.display, color: colors.onSurface, fontSize: 35, lineHeight: 40, letterSpacing: -1.7 },
+  headingWide: { fontSize: 48, lineHeight: 54, letterSpacing: -2.4 },
+  subtitle: { color: colors.onSurfaceTertiary, fontSize: 14, lineHeight: 20 },
+  underline: { height: 4, width: 86, borderRadius: 3, backgroundColor: paper.blue, marginTop: 1, transform: [{ rotate: "-3deg" }] },
+  search: { backgroundColor: colors.surfaceSecondary, borderWidth: 1.5, borderColor: colors.borderStrong, borderRadius: 10,
+    boxShadow: `2px 2px 0px ${paper.peach}`, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 42, paddingHorizontal: 12 },
+  searchText: { color: colors.muted, flex: 1, fontSize: 13 },
+  main: { gap: 16, marginTop: 3 },
+  mainWide: { flexDirection: "row", alignItems: "flex-start", gap: 20 },
+  heroColumn: { flex: 1.06, minWidth: 0 },
+  hero: { padding: 15, minHeight: 194, overflow: "hidden", alignItems: "flex-start", gap: 8 },
+  heroCopy: { width: "66%", gap: 3 },
+  heroLabel: { color: paper.ink, fontSize: 13, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.65 },
+  heroNumber: { ...font.poster, color: paper.ink, fontSize: 52, lineHeight: 61 },
+  heroMeta: { color: paper.ink, fontSize: 14, fontWeight: "700" },
+  heroButton: { flexDirection: "row", gap: 6, alignItems: "center", borderWidth: 1.5, borderColor: paper.ink,
+    backgroundColor: paper.cream, borderRadius: 8, paddingHorizontal: 10, minHeight: 38, marginTop: 3 },
+  heroButtonText: { color: paper.ink, fontSize: 13, fontWeight: "800" },
+  seam: { position: "absolute", top: -13, bottom: -15, right: "25%", borderLeftWidth: 4, borderStyle: "dashed", borderColor: paper.cream, transform: [{ rotate: "10deg" }] },
+  sticker: { position: "absolute", right: 15, top: 29, width: "30%", minWidth: 74, alignItems: "center", transform: [{ rotate: "9deg" }] },
+  stickerCircle: { backgroundColor: paper.yellow, width: 57, height: 57, borderRadius: 29, borderWidth: 2, borderColor: paper.ink, alignItems: "center", justifyContent: "center" },
+  stickerTape: { width: 56, height: 13, borderRadius: 2, backgroundColor: paper.cream, marginTop: -2, transform: [{ rotate: "-14deg" }] },
+  actions: { gap: 7 },
+  actionsWide: { flex: 1 },
+  summary: { gap: 9, marginTop: 4 },
+  summaryWide: { flex: 1 },
+  summaryCard: { minHeight: 66, gap: 11, flexDirection: "row", alignItems: "center" },
+  summaryCopy: { flex: 1, gap: 2 },
+  summaryLabel: { color: paper.ink, fontSize: 12, fontWeight: "600" },
+  summaryText: { color: paper.ink, fontSize: 17, fontWeight: "900" },
+  sectionLink: { color: colors.brandPrimary, fontSize: 13, fontWeight: "800" },
+  list: { padding: 0, overflow: "hidden" },
+  separator: { borderTopWidth: 1, borderTopColor: colors.divider },
 }));

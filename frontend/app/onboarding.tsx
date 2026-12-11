@@ -1,33 +1,23 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, PrimaryButton } from "@/src/components/ui";
-import { makeStyles, useTheme } from "@/src/theme";
+import { font, makeStyles, paper } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 const SLIDES = [
-  {
-    icon: "brain",
-    title: "Your subscription brain",
-    body: "SubMind tracks subscriptions, trials, renewals and spending — so nothing slips through unnoticed.",
-  },
-  {
-    icon: "auto-fix",
-    title: "Share anything, we understand it",
-    body: "Drop in a screenshot, a link or a note. AI extracts the plan, price and renewal date automatically.",
-  },
-  {
-    icon: "comment-question-outline",
-    title: "Ask anything, anytime",
-    body: "“What renews this month?” “Which trials end soon?” Ask SubMind and get answers from your own data.",
-  },
+  { icon: "folder-heart-outline", title: "A place for what you save",
+    body: "Keep links, notes, and subscriptions together in your library." },
+  { icon: "bookmark-multiple-outline", title: "Find links by folder",
+    body: "Save a link to a folder you create, or let SubMind sort it by source." },
+  { icon: "calendar-clock-outline", title: "Stay ahead of renewals",
+    body: "See upcoming subscription dates and set reminders for links you want to revisit." },
 ];
 
 export default function Onboarding() {
   const styles = useStyles();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [i, setI] = useState(0);
@@ -44,17 +34,12 @@ export default function Onboarding() {
   const s = SLIDES[i];
   return (
     <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
-      <LinearGradient
-        colors={[colors.brandPrimary, colors.brand, colors.brandSecondary]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.hero}
-      >
+      <View style={styles.hero}>
         <View style={styles.heroInner}>
-          <Icon name={s.icon} size={92} color={colors.onBrandPrimary} />
+          <Icon name={s.icon} size={70} color={paper.ink} />
         </View>
         <Text style={styles.brand}>SubMind</Text>
-      </LinearGradient>
+      </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <Text style={styles.title} testID="onboarding-title">{s.title}</Text>
@@ -79,15 +64,15 @@ export default function Onboarding() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  container: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: 24 },
-  hero: { flex: 1, borderRadius: 0, alignItems: "center", justifyContent: "center", marginTop: 8, gap: 16 },
+  container: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: 24, width: "100%", maxWidth: 600, alignSelf: "center" },
+  hero: { flex: 1, minHeight: 150, maxHeight: 320, backgroundColor: paper.peach, borderColor: paper.ink, borderWidth: 1.5, boxShadow: `5px 6px 0px ${paper.blue}`, borderRadius: 20, alignItems: "center", justifyContent: "center", marginTop: 16, gap: 10 },
   heroInner: {
-    width: 150, height: 150, borderRadius: 0, backgroundColor: "#FFFFFF22",
+    width: 100, height: 100, borderRadius: 22, borderWidth: 1.5, borderColor: paper.ink, backgroundColor: paper.yellow, transform: [{ rotate: "-5deg" }],
     alignItems: "center", justifyContent: "center",
   },
-  brand: { color: colors.onBrandPrimary, fontSize: 30, fontWeight: "800", letterSpacing: -0.5 },
+  brand: { color: paper.ink, fontSize: 25, fontWeight: "800", letterSpacing: -0.5 },
   body: { paddingTop: 28, gap: 12 },
-  title: { color: colors.onSurface, fontSize: 28, fontWeight: "800", letterSpacing: -0.6 },
+  title: { ...font.display, color: colors.onSurface, fontSize: 36, letterSpacing: -0.8 },
   desc: { color: colors.muted, fontSize: 16, lineHeight: 24 },
   footer: { gap: 20 },
   dots: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center" },

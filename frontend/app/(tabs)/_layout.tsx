@@ -1,83 +1,50 @@
-import { Tabs, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { Tabs } from "expo-router";
+import { useEffect, type ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "@/src/components/ui";
-import { useInbox, useReminders, useSubscriptions, useSettings, useArchivedSubscriptions, useLinks, useNotes } from "@/src/lib/api";
+import { useReminders, useSubscriptions, useSettings, useArchivedSubscriptions, useLinks, useNotes } from "@/src/lib/api";
 import { refreshHomeWidget } from "@/src/lib/widget-sync";
 import { syncReminderNotifications } from "@/src/lib/notify";
-import { makeStyles, useTheme } from "@/src/theme";
+import { makeStyles, paper, useTheme } from "@/src/theme";
 
-// Space that scroll content should leave at the bottom to clear the app bar.
-export const TAB_BAR_SPACE = 92;
+const NAV_ITEMS = [
+  { key: "index", icon: "home-outline", selectedIcon: "home", label: "Home" },
+  { key: "links", icon: "link-variant", selectedIcon: "link-variant", label: "Links" },
+  { key: "subscriptions", icon: "wallet-outline", selectedIcon: "wallet", label: "Subs" },
+  { key: "promos", icon: "ticket-percent-outline", selectedIcon: "ticket-percent", label: "Promos" },
+  { key: "ai", icon: "creation-outline", selectedIcon: "creation", label: "AI" },
+] as const;
 
-type TabMeta = { icon: string; iconActive: string; label: string };
+type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-const TAB_META: Record<string, TabMeta> = {
-  index: { icon: "home-outline", iconActive: "home", label: "start" },
-  subscriptions: { icon: "wallet-outline", iconActive: "wallet", label: "plans" },
-  inbox: { icon: "inbox-arrow-down-outline", iconActive: "inbox-arrow-down", label: "inbox" },
-  ai: { icon: "robot-happy-outline", iconActive: "robot-happy", label: "ask ai" },
-};
-
-// Windows Phone "application bar": circled glyphs with tiny labels underneath.
-function TabBar({ state, navigation }: any) {
+function TabBar({ state, navigation }: TabBarProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
-  const review = useInbox("needs_review");
-  const reviewCount = review.data?.length ?? 0;
-
-  const routes = state.routes.filter((r: any) => TAB_META[r.name]);
-  const left = routes.slice(0, 2);
-  const right = routes.slice(2);
-
-  const renderTab = (route: any) => {
-    const idx = state.routes.findIndex((r: any) => r.key === route.key);
-    const focused = state.index === idx;
-    const meta = TAB_META[route.name];
-    const isAi = route.name === "ai";
-    // The AI tab is always filled so it is the easiest thing to spot and tap.
-    const circleStyle = isAi
-      ? { backgroundColor: colors.accentPink, borderColor: colors.accentPink }
-      : { borderColor: focused ? colors.brandPrimary : colors.borderStrong };
-    const glyph = isAi ? colors.onAccent : focused ? colors.brandPrimary : colors.onSurface;
-    return (
-      <Pressable
-        key={route.key}
-        testID={`tab-${route.name}`}
-        style={styles.tab}
-        accessibilityRole="tab"
-        accessibilityLabel={meta.label}
-        accessibilityState={{ selected: focused }}
-        onPress={() => {
-          const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
-        }}
-      >
-        <View style={[styles.circle, circleStyle]}>
-          <Icon name={focused ? meta.iconActive : meta.icon} size={22} color={glyph} />
-          {route.name === "inbox" && reviewCount > 0 ? (
-            <View style={styles.count}><Text style={styles.countText}>{reviewCount > 99 ? "99+" : reviewCount}</Text></View>
-          ) : null}
-        </View>
-        <Text style={[styles.label, focused && { color: colors.onSurface }, isAi && { color: colors.accentPink, fontWeight: "700" }]}>{meta.label}</Text>
-      </Pressable>
-    );
-  };
-
   return (
-    <View style={[styles.bar, { paddingBottom: (insets.bottom || 8) + 4 }]}>
-      {left.map(renderTab)}
-      <Pressable testID="tab-add" style={styles.tab} accessibilityRole="button" accessibilityLabel="add" onPress={() => router.push("/actions")}>
-        <View style={[styles.circle, { backgroundColor: colors.brandPrimary, borderColor: colors.brandPrimary }]}>
-          <Icon name="plus" size={26} color={colors.onBrandPrimary} />
-        </View>
-        <Text style={styles.label}>add</Text>
-      </Pressable>
-      {right.map(renderTab)}
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 5) }]}>
+      <View style={styles.barItems} accessibilityRole="tablist">
+        {NAV_ITEMS.map(tab => {
+          const route = state.routes.find(item => item.name === tab.key);
+          if (!route) return null;
+          const selected = state.routes[state.index]?.key === route.key;
+          return (
+            <Pressable key={route.key} testID={`tab-${route.name}`} style={styles.tab}
+              accessibilityRole="tab" accessibilityLabel={tab.label} accessibilityState={{ selected }}
+              onPress={() => {
+                const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+                if (!selected && !event.defaultPrevented) navigation.navigate(route.name);
+              }}>
+              <View style={[styles.tabLabel, selected && styles.selected]}>
+                <Icon name={selected ? tab.selectedIcon : tab.icon} size={22} color={selected ? paper.ink : colors.onSurface} />
+                <Text style={[styles.label, selected && styles.selectedLabel]}>{tab.label}</Text>
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -121,7 +88,9 @@ export default function TabsLayout() {
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="links" />
       <Tabs.Screen name="subscriptions" />
+      <Tabs.Screen name="promos" />
       <Tabs.Screen name="inbox" />
       <Tabs.Screen name="ai" />
     </Tabs>
@@ -129,21 +98,11 @@ export default function TabsLayout() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  bar: {
-    position: "absolute", left: 0, right: 0, bottom: 0,
-    flexDirection: "row", justifyContent: "space-around", alignItems: "flex-start",
-    backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border,
-    paddingTop: 8,
-  },
-  tab: { alignItems: "center", gap: 3, minWidth: 64, paddingHorizontal: 4 },
-  circle: {
-    width: 44, height: 44, borderRadius: 22, borderWidth: 2,
-    alignItems: "center", justifyContent: "center",
-  },
-  label: { color: colors.muted, fontSize: 11, fontWeight: "500" },
-  count: {
-    position: "absolute", top: -6, right: -8, minWidth: 20, height: 20, paddingHorizontal: 5,
-    borderRadius: 10, backgroundColor: colors.accentRed, alignItems: "center", justifyContent: "center",
-  },
-  countText: { color: colors.onAccent, fontSize: 11, fontWeight: "700" },
+  bar: { backgroundColor: colors.surfaceSecondary, borderTopWidth: 2, borderTopColor: colors.borderStrong, paddingTop: 5 },
+  barItems: { width: "100%", maxWidth: 620, alignSelf: "center", flexDirection: "row" },
+  tab: { flex: 1, minHeight: 53, alignItems: "center", justifyContent: "center" },
+  tabLabel: { minWidth: 52, minHeight: 46, paddingHorizontal: 5, borderRadius: 9, alignItems: "center", justifyContent: "center", gap: 2 },
+  selected: { backgroundColor: paper.peach, borderWidth: 1.25, borderColor: paper.ink },
+  label: { color: colors.onSurface, fontSize: 10, fontWeight: "700" },
+  selectedLabel: { color: paper.ink, fontWeight: "900" },
 }));

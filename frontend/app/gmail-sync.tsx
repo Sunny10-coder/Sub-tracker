@@ -1,18 +1,19 @@
+import { useTheme } from "@/src/theme";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { METRO, MetroBrand } from "@/src/components/metro-tiles";
-import { Icon } from "@/src/components/ui";
+import { AppHeader, Icon } from "@/src/components/ui";
 import { useInvalidateAll, useMailboxes, useReviewQueue } from "@/src/lib/api";
 import { connectGmail, disconnectGmail, forgetMailbox, getConnectedGmail, getRegisteredMailboxes } from "@/src/lib/gmail-sync";
 import { autoSyncGmailOnLaunch, lastGmailScan, type SyncReport } from "@/src/lib/automatic-mail-sync";
 
-const card:any={padding:16,backgroundColor:"#1B1D29",borderRadius:15,borderWidth:1,borderColor:"#333849",gap:12};
-const muted:any={color:"#9FAEC0",fontSize:12,lineHeight:19};
 const button=(color:string):any=>({padding:14,borderRadius:10,backgroundColor:color,
  flexDirection:"row",alignItems:"center",justifyContent:"center",gap:8});
 export default function GmailSync(){
+ const { colors } = useTheme();
+ const muted:any={color:colors.muted,fontSize:12,lineHeight:19};
+ const card:any={padding:16,backgroundColor:colors.surfaceSecondary,borderRadius:15,borderWidth:1,borderColor:colors.border,gap:12};
  const router=useRouter(),insets=useSafeAreaInsets(),invalidate=useInvalidateAll();
  const [registered,setRegistered]=useState<string[]>([]);
  const [active,setActive]=useState<string|null>(null);
@@ -73,25 +74,22 @@ export default function GmailSync(){
        await refresh();setStatus(null);
      }catch(e:any){Alert.alert("Could not remove mailbox",String(e?.message||e))}}}]);
  const list=registered.length?registered:active?[active]:[];
- return <View style={{flex:1,backgroundColor:METRO.black}}>
-  <ScrollView contentContainerStyle={{paddingTop:insets.top+12,paddingHorizontal:15,
+ return <View style={{flex:1,backgroundColor:colors.surface}}>
+  <AppHeader title="Gmail sync" back />
+  <ScrollView contentContainerStyle={{width:"100%",maxWidth:920,alignSelf:"center",paddingHorizontal:15,
     paddingBottom:insets.bottom+85,gap:13}}>
-    <Pressable onPress={()=>router.back()} style={{flexDirection:"row",alignItems:"center",gap:9}}>
-      <Icon name="arrow-left" size={26} color={METRO.white}/>
-      <MetroBrand word="GMAIL SYNC"/>
-    </Pressable>
     <Text style={muted}>Read-only Gmail permission. Message content is classified on your phone; saved results are kept in SubMind's private local vault.</Text>
-    <View style={{...card,backgroundColor:"#19273A",borderColor:"#34557C"}}>
-      <Text style={{color:METRO.white,fontWeight:"900",fontSize:24}}>THREE MAILBOXES. ONE VAULT.</Text>
-      <Text style={{color:METRO.dim,fontSize:13,lineHeight:20}}>Authorise each address once. SubMind attempts to scan all three sequentially and verifies the Google identity before reading any message.</Text>
+    <View style={{...card,backgroundColor:colors.surfaceSecondary,borderColor:colors.border}}>
+      <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:24}}>Three mailboxes. one vault.</Text>
+      <Text style={{color:colors.muted,fontSize:13,lineHeight:20}}>Authorise each address once. SubMind attempts to scan all three sequentially and verifies the Google identity before reading any message.</Text>
       <View style={{flexDirection:"row",gap:9}}>
         {[0,1,2].map(i=><View key={i} style={{height:8,flex:1,borderRadius:5,
-          backgroundColor:i<registered.length?METRO.green:"#475269"}}/>)}
+          backgroundColor:i<registered.length?colors.brandPrimary:colors.surfaceTertiary}}/>)}
       </View>
-      <Text style={{color:METRO.cyan,fontWeight:"900",fontSize:15}}>{registered.length} / 3 registered Google accounts</Text>
-      {registered.length<3?<Pressable disabled={busy} onPress={add} style={button(METRO.cyan)}>
-        <Icon name="plus" size={22} color={METRO.ink}/>
-        <Text style={{color:METRO.ink,fontWeight:"900"}}>{registered.length?"AUTHORISE ANOTHER GMAIL":"AUTHORISE FIRST GMAIL"}</Text>
+      <Text style={{color:colors.brandPrimary,fontWeight:"700",fontSize:15}}>{registered.length} / 3 registered Google accounts</Text>
+      {registered.length<3?<Pressable disabled={busy} onPress={add} style={button(colors.brandPrimary)}>
+        <Icon name="plus" size={22} color={colors.onBrandPrimary}/>
+        <Text style={{color:colors.onBrandPrimary,fontWeight:"700"}}>{registered.length?"Authorise another Gmail":"Authorise first Gmail"}</Text>
       </Pressable>:null}
     </View>
     {list.map(email=>{
@@ -100,16 +98,16 @@ export default function GmailSync(){
       const previous=lastSeen[email]||0;
       return <View key={email} style={card}>
         <View style={{flexDirection:"row",alignItems:"center",gap:11}}>
-          <Icon name="gmail" color="#F4888C" size={25}/>
+          <Icon name="gmail" color={colors.accentRed} size={25}/>
           <View style={{flex:1,gap:3}}>
-            <Text style={{color:METRO.white,fontWeight:"900",fontSize:14}}>{email}</Text>
+            <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:14}}>{email}</Text>
             <Text style={muted}>Last complete scan: {previous?new Date(previous).toLocaleString():"Not yet completed"}</Text>
           </View>
           <Pressable onPress={()=>remove(email)} accessibilityLabel={"Remove "+email} disabled={busy}>
-            <Icon name="close-circle-outline" color="#BDA5AD" size={22}/>
+            <Icon name="close-circle-outline" color={colors.muted} size={22}/>
           </Pressable>
         </View>
-        <Text style={{color:latest?.status==="error"||latest?.status==="needs_authorisation"?METRO.orange:METRO.green,
+        <Text style={{color:latest?.status==="error"||latest?.status==="needs_authorisation"?colors.warning:colors.accentGreen,
           fontWeight:"800",fontSize:12}}>
           {latest?latest.status==="needs_authorisation"?"Reconnect needed · tap Authorise another Gmail and choose this account":
            latest.message:info?.last_synced_at?"Stored scan history available":"Awaiting first scan"}
@@ -123,35 +121,35 @@ export default function GmailSync(){
             await run({one:email,force:true,initialDays:7});
           }catch(e:any){Alert.alert("Gmail access",String(e?.message||e))}
         }} style={{alignSelf:"flex-start",padding:8}}>
-          <Text style={{color:METRO.cyan,fontSize:11,fontWeight:"900"}}>RECONNECT / SCAN THIS ACCOUNT</Text>
+          <Text style={{color:colors.brandPrimary,fontSize:11,fontWeight:"700"}}>Reconnect / scan this account</Text>
         </Pressable>
       </View>;
     })}
     <View style={card}>
-      <Text style={{color:METRO.white,fontWeight:"900",fontSize:19}}>DAILY INTELLIGENCE</Text>
+      <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:19}}>Daily intelligence</Text>
       <Text style={muted}>By default SubMind scans the last 7 days, once daily per authorised mailbox while the app is running. Overlap catches delayed emails and message IDs prevent duplication. After an extended absence it checks up to 30 days.</Text>
       <View style={{flexDirection:"row",gap:9}}>
         <Pressable disabled={busy||!registered.length} onPress={()=>run({force:true,initialDays:7})}
-          style={{...button(METRO.green),flex:1}}>
-          {busy?<ActivityIndicator color={METRO.white}/>:<Icon name="refresh" color={METRO.white}/>}
-          <Text style={{color:METRO.white,fontWeight:"900",fontSize:12}}>{busy?"SCANNING":"SCAN 7 DAYS"}</Text>
+          style={{...button(colors.brandSoft),flex:1}}>
+          {busy?<ActivityIndicator color={colors.onSurface}/>:<Icon name="refresh" color={colors.onSurface}/>}
+          <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:12}}>{busy?"Scanning":"Scan 7 days"}</Text>
         </Pressable>
         <Pressable disabled={busy||!registered.length} onPress={()=>run({force:true,initialDays:30})}
-          style={{...button("#36405B"),flex:1}}>
-          <Text style={{color:METRO.white,fontWeight:"900",fontSize:12}}>30-DAY CATCH-UP</Text>
+          style={{...button(colors.surfaceTertiary),flex:1}}>
+          <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:12}}>30-DAY CATCH-UP</Text>
         </Pressable>
       </View>
-      {progress?<Text style={{color:METRO.cyan,fontSize:12}}>Checking {progress.email} · {progress.count} messages</Text>:null}
+      {progress?<Text style={{color:colors.brandPrimary,fontSize:12}}>Checking {progress.email} · {progress.count} messages</Text>:null}
       <Text style={muted}>{notice}</Text>
     </View>
     <Pressable onPress={()=>router.push("/mail-review")} style={{...card,
-      borderColor:METRO.purple+"AA",flexDirection:"row",alignItems:"center",gap:13}}>
-      <Icon name="clipboard-text-clock-outline" color={METRO.purple} size={32}/>
+      borderColor:colors.accentPurple+"AA",flexDirection:"row",alignItems:"center",gap:13}}>
+      <Icon name="clipboard-text-clock-outline" color={colors.accentPurple} size={32}/>
       <View style={{flex:1}}>
-        <Text style={{color:METRO.white,fontWeight:"900",fontSize:17}}>REVIEW WHEN FREE</Text>
+        <Text style={{color:colors.onSurface,fontWeight:"700",fontSize:17}}>Review when free</Text>
         <Text style={muted}>{review.length} doubtful matches · grouped by day · last 7 days or all</Text>
       </View>
-      <Icon name="chevron-right" size={23} color={METRO.purple}/>
+      <Icon name="chevron-right" size={23} color={colors.accentPurple}/>
     </Pressable>
     <Text style={{...muted,fontSize:11,textAlign:"center"}}>Read-only access. No emails are deleted. Google sign-in supports one current native session; if Android cannot silently restore another account, it will be flagged for reconnection rather than reading the wrong inbox. Fully closed-app monitoring is not provided.</Text>
   </ScrollView>

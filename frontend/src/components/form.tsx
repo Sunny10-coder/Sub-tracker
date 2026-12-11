@@ -10,7 +10,7 @@ export function FormScroll({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAwareScrollView
-      contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 140, gap: 16 }}
+      contentContainerStyle={{ width: "100%", maxWidth: 740, alignSelf: "center", padding: 20, paddingBottom: insets.bottom + 70, gap: 16 }}
       showsVerticalScrollIndicator={false}
       bottomOffset={20}
     >
@@ -27,6 +27,7 @@ export function TextField({ label, value, onChangeText, placeholder, keyboardTyp
       <Text style={styles.label}>{label}</Text>
       <TextInput
         testID={testID}
+        accessibilityLabel={label}
         style={[styles.input, multiline && { height: 96, textAlignVertical: "top" }]}
         value={value === null || value === undefined ? "" : String(value)}
         onChangeText={onChangeText}
@@ -58,8 +59,8 @@ const useStyles = makeStyles((colors) => ({
   label: { color: colors.onSurfaceTertiary, fontSize: 13, fontWeight: "600", marginLeft: 2 },
   input: {
     backgroundColor: colors.surfaceSecondary,
-    borderRadius: 0,
-    borderWidth: 2,
+    borderRadius: 12,
+    borderWidth: 1.5,
     borderColor: colors.border,
     paddingHorizontal: 16,
     paddingVertical: 14,

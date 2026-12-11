@@ -1,117 +1,132 @@
-// SubMind design tokens: Nokia Lumia / Windows Phone "Metro" look.
-// Flat and square, content first: pure black (dark) or white (light) canvas, big light-weight
-// lowercase titles and solid saturated live tiles. Key names are stable so every screen
-// restyles from here. Build StyleSheets with makeStyles and a colors callback; read
-// useTheme().colors for non-style color props. Never write hex in components.
-// Contrast: tile fills carry white text (>= 4.5:1); dark brand carries black text, light
-// brand carries white text; muted text is >= 4.5:1 on its surface.
-
-import { useMemo } from "react";
-import { Appearance, Platform, StyleSheet, useColorScheme } from "react-native";
+import { useMemo, useSyncExternalStore } from "react";
+import { Appearance, StyleSheet, useColorScheme } from "react-native";
 
 export type ColorScheme = "light" | "dark";
 
-// Windows Phone accent palette, darkened where needed so white tile text stays legible.
-const TILE = {
-  accentRed: "#E51400", // red
-  accentYellow: "#9E6400", // amber (WP amber/yellow, darkened for text)
-  accentOrange: "#C94F00", // orange
-  accentBlue: "#0A7BB8", // cyan/cobalt
-  accentPurple: "#6A00FF", // indigo
-  accentGreen: "#008A00", // emerald
-  accentPink: "#D80073", // magenta
-  onAccent: "#FFFFFF",
-};
+// Colored paper pieces keep the same ink color in both appearance modes.
+export const paper = {
+  ink: "#242019",
+  cream: "#FFF9EB",
+  orange: "#FF873C",
+  peach: "#FFC58C",
+  yellow: "#FCDD59",
+  teal: "#70CED8",
+  purple: "#D5B0EF",
+  coral: "#FFA58E",
+  blue: "#879EF6",
+  green: "#A2D3A3",
+} as const;
+
+export type PaperTone = Exclude<keyof typeof paper, "ink" | "cream">;
 
 const light = {
-  surface: "#FFFFFF",
-  onSurface: "#000000",
-  surfaceSecondary: "#F2F2F2", // list / card tiles
-  onSurfaceSecondary: "#111111",
-  surfaceTertiary: "#E3E3E3",
-  onSurfaceTertiary: "#333333",
-  surfaceInverse: "#000000",
-  onSurfaceInverse: "#FFFFFF",
-  muted: "#5E5E5E",
+  surface: "#FBF5E7",
+  surfaceSecondary: "#FFFCF5",
+  surfaceTertiary: "#F1E7D4",
+  surfaceInverse: "#242019",
+  onSurface: "#242019",
+  onSurfaceSecondary: "#2D271E",
+  onSurfaceTertiary: "#50473B",
+  onSurfaceInverse: "#FFF9EB",
+  muted: "#605547",
 
-  brand: "#0870A8",
-  onBrand: "#FFFFFF",
-  brandPrimary: "#0870A8",
-  onBrandPrimary: "#FFFFFF",
-  brandSecondary: "#2F7A0A",
+  brand: "#864318",
+  onBrand: "#242019",
+  brandPrimary: "#944313",
+  onBrandPrimary: "#FFF9EB",
+  brandSecondary: "#28585F",
   onBrandSecondary: "#FFFFFF",
-  brandTertiary: "#C94F00",
+  brandTertiary: "#8E352C",
   onBrandTertiary: "#FFFFFF",
+  brandSoft: "#FFDFB5",
+  folder: "#755213",
+  folderSoft: "#FCE8A6",
 
-  success: "#2F7A0A",
+  success: "#2B683D",
   onSuccess: "#FFFFFF",
-  warning: "#8F5A00",
+  warning: "#805018",
   onWarning: "#FFFFFF",
-  error: "#C81000",
+  error: "#A73332",
   onError: "#FFFFFF",
-  info: "#0870A8",
+  info: "#355679",
   onInfo: "#FFFFFF",
 
-  border: "#CFCFCF",
-  borderStrong: "#9A9A9A",
-  divider: "#DDDDDD",
+  border: "#3A3026",
+  borderStrong: "#242019",
+  divider: "#DED2BE",
 
-  ...TILE,
+  accentRed: "#A83D37",
+  accentYellow: "#886112",
+  accentOrange: "#A75121",
+  accentBlue: "#415AB2",
+  accentPurple: "#734697",
+  accentGreen: "#30673D",
+  accentPink: "#953F61",
+  onAccent: "#FFFFFF",
 };
 
 export type ThemeColors = typeof light;
 
 const dark: ThemeColors = {
-  surface: "#000000",
-  onSurface: "#FFFFFF",
-  surfaceSecondary: "#1F1F1F",
-  onSurfaceSecondary: "#F2F2F2",
-  surfaceTertiary: "#2E2E2E",
-  onSurfaceTertiary: "#D6D6D6",
-  surfaceInverse: "#FFFFFF",
-  onSurfaceInverse: "#000000",
-  muted: "#9A9A9A",
-
-  brand: "#1BA1E2",
-  onBrand: "#000000",
-  brandPrimary: "#1BA1E2",
-  onBrandPrimary: "#000000",
-  brandSecondary: "#60A917",
-  onBrandSecondary: "#000000",
-  brandTertiary: "#FA6800",
-  onBrandTertiary: "#000000",
-
-  success: "#6CC416",
-  onSuccess: "#000000",
-  warning: "#F0A30A",
-  onWarning: "#000000",
-  error: "#FF5544",
-  onError: "#000000",
-  info: "#1BA1E2",
-  onInfo: "#000000",
-
-  border: "#3A3A3A",
-  borderStrong: "#6B6B6B",
-  divider: "#2A2A2A",
-
-  ...TILE,
+  ...light,
+  surface: "#211C18",
+  surfaceSecondary: "#2D251E",
+  surfaceTertiary: "#3A3026",
+  surfaceInverse: "#F7E8D1",
+  onSurface: "#FFF5E4",
+  onSurfaceSecondary: "#F7E8D1",
+  onSurfaceTertiary: "#E4D2B7",
+  onSurfaceInverse: "#242019",
+  muted: "#CDBCA4",
+  brand: "#FFD29C",
+  brandPrimary: "#FFD29C",
+  onBrandPrimary: "#242019",
+  brandSecondary: "#9FDFE5",
+  onBrandSecondary: "#242019",
+  brandTertiary: "#FFAD99",
+  onBrandTertiary: "#242019",
+  brandSoft: "#514032",
+  folder: "#FBD77B",
+  folderSoft: "#473C23",
+  success: "#A2D3A3",
+  onSuccess: "#242019",
+  warning: "#FBD77B",
+  onWarning: "#242019",
+  error: "#FFADA8",
+  onError: "#242019",
+  info: "#B4C3FF",
+  onInfo: "#242019",
+  border: "#A89174",
+  borderStrong: "#E8D1AA",
+  divider: "#5A4938",
 };
 
-// Windows Phone defaults to the dark theme.
-export const defaultScheme = "dark" satisfies ColorScheme;
+export const defaultScheme = "light" satisfies ColorScheme;
+export const themes = { light, dark };
 
-export const themes: { light: ThemeColors; dark?: ThemeColors } = { light, dark };
+let preference: ColorScheme | null = null;
+const listeners = new Set<() => void>();
 
-export function setColorScheme(scheme: ColorScheme | null) {
-  Appearance.setColorScheme?.(scheme ?? "unspecified");
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 }
 
-setColorScheme?.(themes.dark ? null : defaultScheme);
+function getPreference() {
+  return preference;
+}
+
+export function setColorScheme(scheme: ColorScheme | null) {
+  preference = scheme;
+  Appearance.setColorScheme?.(scheme ?? "unspecified");
+  listeners.forEach(listener => listener());
+}
 
 export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
   const system = useColorScheme();
-  const scheme: ColorScheme = system === "light" || system === "dark" ? (themes[system] ? system : defaultScheme) : defaultScheme;
-  return { scheme, colors: themes[scheme] ?? themes.light };
+  const override = useSyncExternalStore(subscribe, getPreference, getPreference);
+  const scheme = override ?? (system === "light" || system === "dark" ? system : defaultScheme);
+  return { scheme, colors: themes[scheme] };
 }
 
 export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(
@@ -123,22 +138,18 @@ export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.Name
   };
 }
 
-// Metro typography: light weights, generous size, lowercase page titles.
 export const font = {
-  // Android maps weight 200/300 to Roboto Light; iOS uses the system thin/light.
-  thin: { fontWeight: "200" as const, fontFamily: Platform.select({ android: "sans-serif-light", default: undefined }) },
-  light: { fontWeight: "300" as const, fontFamily: Platform.select({ android: "sans-serif-light", default: undefined }) },
+  thin: { fontWeight: "500" as const },
+  light: { fontWeight: "600" as const },
   regular: { fontWeight: "400" as const },
   semibold: { fontWeight: "600" as const },
+  display: { fontWeight: "900" as const },
+  poster: { fontFamily: "Anton" },
 };
 
-// Gutter between Start-screen tiles (Windows Phone used 6px).
-export const TILE_GAP = 6;
-
-// Palette cycled per card for variety (same names as before).
-export const ACCENT_KEYS = ["accentBlue", "accentPink", "accentOrange", "accentGreen", "accentPurple", "accentRed", "accentYellow"] as const;
+const ACCENT_KEYS = ["accentBlue", "accentPink", "accentOrange", "accentGreen", "accentPurple", "accentRed", "accentYellow"] as const;
 
 export function accentFor(colors: ThemeColors, seed: string | number): string {
-  const s = typeof seed === "number" ? seed : Array.from(String(seed)).reduce((a, c) => a + c.charCodeAt(0), 0);
-  return colors[ACCENT_KEYS[s % ACCENT_KEYS.length]] as string;
+  const value = typeof seed === "number" ? seed : Array.from(seed).reduce((sum, character) => sum + character.charCodeAt(0), 0);
+  return colors[ACCENT_KEYS[Math.abs(value) % ACCENT_KEYS.length]];
 }

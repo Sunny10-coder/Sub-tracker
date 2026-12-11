@@ -2,6 +2,7 @@
  * A separate FastAPI URL remains optional for advanced AI and web-search services.
  * Android stores this JSON in app-private storage; this is NOT an encrypted backup.
  */
+import { cleanFolderName, folderKey, linkFolder } from "@/src/lib/link-folders";
 import { storage } from "@/src/utils/storage";
 import { classifyLink, canonicalUrl, graphFromVault, inferCategory, inferTags } from "@/src/lib/vault-intelligence";
 import { MIN_CONFIDENCE, CLASSIFIER_VERSION, classifyMail } from "@/src/lib/gmail-classifier";
@@ -13,9 +14,9 @@ export const LOCAL_VAULT_KEY = "submind.private.import.v1";
 type Dict = Record<string, any>;
 type Vault = { schema: string; subscriptions: Dict[]; accounts: Dict[]; watchlist: Dict[];
   promo_codes: Dict[]; mail_activity: Dict[]; review_queue: Dict[]; prompts: Dict[]; mailboxes: Dict[]; promo_sources: Dict[]; promo_findings: Dict[];
-  benefits: Dict[]; links: Dict[]; reminders: Dict[]; notes: Dict[]; price_snapshots: Dict[]; smart_tasks: Dict[]; settings: Dict; imported_at?: string };
+  benefits: Dict[]; links: Dict[]; link_folders: Dict[]; reminders: Dict[]; notes: Dict[]; price_snapshots: Dict[]; smart_tasks: Dict[]; settings: Dict; imported_at?: string };
 const EMPTY:Vault={schema:"submind-import-v1",subscriptions:[],accounts:[],watchlist:[],
- promo_codes:[],mail_activity:[],review_queue:[],prompts:[],mailboxes:[],promo_sources:[],promo_findings:[],benefits:[],links:[],reminders:[],notes:[],price_snapshots:[],smart_tasks:[],
+ promo_codes:[],mail_activity:[],review_queue:[],prompts:[],mailboxes:[],promo_sources:[],promo_findings:[],benefits:[],links:[],link_folders:[],reminders:[],notes:[],price_snapshots:[],smart_tasks:[],
  settings:{currency:"AED",ai_enabled:true,price_monitoring:false,auto_add_threshold:0.95}};
 
 function lower(s:any):string{return String(s||"").toLowerCase()}
@@ -24,7 +25,7 @@ function string(s:any):string{return typeof s==="string"?s.trim():""}
 function asArray(x:any):Dict[]{return Array.isArray(x)?x.filter(v=>v&&typeof v==="object"):[]}
 function copy(v:Vault):Vault{
  const merged={...EMPTY,...v,settings:{...EMPTY.settings,...v.settings}};
- for(const k of ["subscriptions","accounts","watchlist","promo_codes","mail_activity","review_queue","prompts","mailboxes","promo_sources","promo_findings","benefits","links","reminders","notes","price_snapshots","smart_tasks"] as const) {
+ for(const k of ["subscriptions","accounts","watchlist","promo_codes","mail_activity","review_queue","prompts","mailboxes","promo_sources","promo_findings","benefits","links","link_folders","reminders","notes","price_snapshots","smart_tasks"] as const) {
   (merged as any)[k]=asArray((v as any)[k]);
  }
  return merged;
@@ -116,6 +117,10 @@ export async function importPrivateBundle(data:any):Promise<{added:Dict;duplicat
    mail_activity:asArray(data.mail_activity).map((m,i)=>({...m,id:m.id||"activity-import-"+i+"-"+normalized(m.source_key)})),
    prompts:asArray(data.prompts).map((p,i)=>({...p,id:p.id||"prompt-import-"+i+"-"+normalized(p.title)})),
    links:asArray(data.links).map((l,i)=>({...l,id:l.id||"link-import-"+i+"-"+normalized(l.url)})),
+   link_folders:asArray(data.link_folders).flatMap(folder => {
+     const name = cleanFolderName(folder.name);
+     return name && name.length <= 60 ? [{ id: folderKey(name), name }] : [];
+   }),
    reminders:asArray(data.reminders).map((r,i)=>({...r,id:r.id||"rem-import-"+i})),
    notes:asArray(data.notes).map((n,i)=>({...n,id:n.id||"note-import-"+i,body:string(n.body)})),
    mailboxes:asArray(data.mailboxes).map((m,i)=>({...m,id:m.id||"mailbox-"+normalized(m.email)||"mailbox-"+i})),
@@ -381,7 +386,7 @@ export async function localRequest<T>(path:string,opts?:RequestInit):Promise<T>{
    }else if(route.startsWith("/watchlist/")&&method==="DELETE"){
       v.watchlist=v.watchlist.filter(a=>a.id!==route.split("/")[2]);result={ok:true};
    }else if(route==="/deals/codes"&&method==="POST"){
-      const rec=normalizePromo({...data,id:"promo-"+uid()});
+      const rec=normalizePromo({created_at:nowIso(),...data,id:"promo-"+uid()});
       const existing=v.promo_codes.find(a=>normalized(a.provider)===normalized(rec.provider)
        &&normalized(a.code)===normalized(rec.code)&&string(a.account_email)===string(rec.account_email));
       if(existing)return {duplicate:true,item:existing} as T;
@@ -683,6 +688,15 @@ export async function localRequest<T>(path:string,opts?:RequestInit):Promise<T>{
       result=link;
    }else if(route==="/settings"&&method==="PATCH"){
       v.settings={...v.settings,...data};result=v.settings;
+   }else if(route==="/link-folders"&&method==="POST"){
+      const name = cleanFolderName(data.name);
+      if (!name || name.length > 60) throw Error("Enter a folder name of up to 60 characters.");
+      const id = folderKey(name);
+      if (v.link_folders.some(folder => folder.id === id) || v.links.some(link => folderKey(linkFolder(link)) === id)) {
+        throw Error("A folder with that name already exists.");
+      }
+      result = { id, name };
+      v.link_folders.push(result);
    }else if(route==="/links"&&method==="POST"){
       const classified=classifyLink(String(data.url||""),String(data.note||""),String(data.source||"share"));
       const existing=v.links.find(l=>l.canonical_url===classified.canonical_url);
@@ -731,6 +745,7 @@ export async function localRequest<T>(path:string,opts?:RequestInit):Promise<T>{
       if(existing){target=existing;result={link_id:existing.id,duplicate:true,link:existing};}
       else{const rec={...classified,id:"link-"+uid(),created_at:nowIso()};
        v.links.unshift(rec);target=rec;result={link_id:rec.id,duplicate:false,link:rec};}
+      if (typeof data.saved_folder === "string") target.saved_folder = cleanFolderName(data.saved_folder).slice(0, 60);
       if(Array.isArray(data.tags)&&data.tags.length){
         target.tags=Array.from(new Set([...(target.tags||[]),...data.tags.filter((x:any)=>typeof x==="string").map((x:string)=>x.trim().toLowerCase()).filter(Boolean)]));
       }
@@ -800,6 +815,7 @@ export async function localRequest<T>(path:string,opts?:RequestInit):Promise<T>{
  else if(route==="/mailboxes")result=v.mailboxes;
  else if(route==="/review-queue")result=v.review_queue.filter(x=>x.status==="needs_review");
  else if(route==="/deals/price-history")result=v.price_snapshots.filter(x=>!params.get("provider")||normalized(x.provider).includes(normalized(params.get("provider"))));
+ else if(route==="/link-folders")result=v.link_folders.map(folder => cleanFolderName(folder.name)).filter(Boolean);
  else if(route==="/links")result=v.links.filter(l=>!params.get("source")||params.get("source")==="All"||lower(l.source)===lower(params.get("source")));
  else if(route==="/links/tags"){
     const counts=new Map<string,number>();

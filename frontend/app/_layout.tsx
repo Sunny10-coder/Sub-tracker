@@ -3,7 +3,7 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { AppState, LogBox, View } from "react-native";
+import { AppState, LogBox, Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -12,9 +12,8 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { initServerUrl } from "@/src/lib/api";
 import { refreshHomeWidget } from "@/src/lib/widget-sync";
 import { autoSyncGmailOnLaunch } from "@/src/lib/automatic-mail-sync";
-import { Platform } from "react-native";
 import { queryClient } from "@/src/query-client";
-import { setColorScheme, useTheme } from "@/src/theme";
+import { defaultScheme, setColorScheme, useTheme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 LogBox.ignoreAllLogs(true);
@@ -23,6 +22,7 @@ export default function RootLayout() {
   const { scheme, colors } = useTheme();
   // Load the Material Design Icons glyph font so icons render inside Expo Go.
   const [fontsLoaded, fontError] = useFonts({
+    Anton: require("../assets/fonts/Anton-Regular.ttf"),
     MaterialDesignIcons: require("@react-native-vector-icons/material-design-icons/fonts/MaterialDesignIcons.ttf"),
   });
 
@@ -45,7 +45,7 @@ export default function RootLayout() {
       try {
         await initServerUrl();
         const saved=String(await storage.getItem("submind.color.scheme",""));
-        setColorScheme(saved==="light"?"light":"dark");
+        setColorScheme(saved === "light" || saved === "dark" ? saved : defaultScheme);
       } finally {
         setServerReady(true);
       }

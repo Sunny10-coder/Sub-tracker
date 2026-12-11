@@ -46,13 +46,13 @@ export default function ImportData() {
    <Card style={styles.hero}>
     <View style={styles.icon}><Icon name="shield-lock-outline" size={27} color={colors.brandSecondary}/></View>
     <Text style={styles.heading}>Your data stays on this phone</Text>
-    <Text style={styles.copy}>Import the JSON file prepared from your Excel workbook. Records are loaded into SubMind's local device store. No workbook contents are uploaded to GitHub or a remote server by this import.</Text>
+    <Text style={styles.copy}>Import the JSON file prepared from your Excel workbook. Records are loaded into SubMind’s local device store. No workbook contents are uploaded to GitHub or a remote server by this import.</Text>
     <PrimaryButton title="Choose private JSON file" icon="file-import-outline" onPress={select} disabled={busy}/>
     {busy?<ActivityIndicator color={colors.brandSecondary}/>:null}
    </Card>
    <Card style={{gap:10}}>
     <Text style={styles.heading}>What gets imported</Text>
-    {["Subscription history and ongoing plans","Accounts and verified sign-in emails","Plan watchlist, promo sources and saved offers","AI prompts and saved links","Review flags for uncertain or conflicting entries"].map(x=>
+    {["Subscription history and ongoing plans","Accounts and verified sign-in emails","Plan watchlist, promo sources and saved offers","AI prompts, saved links, and folders","Review flags for uncertain or conflicting entries"].map(x=>
      <View key={x} style={styles.row}><Icon name="check-circle-outline" color={colors.brandSecondary} size={18}/><Text style={styles.copy}>{x}</Text></View>)}
     <Text style={styles.subtle}>Unverified prices stay unknown. Mailbox addresses are not assumed to be login identities. Re-importing the same file merges records by stable ID rather than duplicating them.</Text>
    </Card>
@@ -66,7 +66,7 @@ export default function ImportData() {
     ].map(([name,count])=><View key={name} style={styles.statLine}>
       <Text style={styles.copy}>{name}</Text><Text style={styles.stat}>{count}</Text></View>)}
     <Text style={styles.subtle}>Imported {summary.date ? new Date(summary.date).toLocaleString() : ""}</Text>
-    <PrimaryButton title="Open SubMind Vault" icon="home-variant" onPress={()=>router.replace("/(tabs)/vault")}/>
+    <PrimaryButton title="Open library" icon="folder-outline" onPress={()=>router.replace("/(tabs)")}/>
    </Card>:null}
    <Card style={{gap:7}}>
     <Text style={styles.heading}>Privacy & backup</Text>

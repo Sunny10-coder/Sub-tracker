@@ -5,7 +5,10 @@ import { useState } from "react";
 import { Alert, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, useInvalidateAll, useLink, useLinks } from "@/src/lib/api";
+import { api, useInvalidateAll, useLink, useLinkFolders, useLinks } from "@/src/lib/api";
+import { FolderPicker } from "@/src/components/folder-picker";
+import { LibraryRow } from "@/src/components/library";
+import { cleanFolderName, linkFolder, listLinkFolders } from "@/src/lib/link-folders";
 import { KIND_ICON, KIND_LABEL, REMIND_PRESETS, formatDate, parseTags, relativeDate } from "@/src/lib/format";
 import { AppHeader, Badge, Card, ChipRow, Icon, Loading, PrimaryButton, SectionLabel } from "@/src/components/ui";
 import { font, makeStyles, useTheme } from "@/src/theme";
@@ -28,17 +31,23 @@ export default function LinkDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { data, isLoading, refetch } = useLink(id!);
+  const { data, isLoading, isError, refetch } = useLink(id!);
   const invalidate = useInvalidateAll();
   const [newTags, setNewTags] = useState("");
   const [captionDraft, setCaptionDraft] = useState<string | null>(null);
   const [transcriptDraft, setTranscriptDraft] = useState<string | null>(null);
-  const allLinks=useLinks();
+  const allLinks = useLinks();
+  const folderNames = useLinkFolders();
+  const [pickerOpen, setPickerOpen] = useState(false);
 
 
   const refresh = () => { refetch(); invalidate(); };
   const analysis=useMutation({mutationFn:()=>api.analyzeLink(id!),onSuccess:refresh});
   const del = useMutation({ mutationFn: () => api.deleteLink(id!), onSuccess: () => { invalidate(); router.back(); } });
+  const move = useMutation({
+    mutationFn: (name: string) => api.moveLink(id!, name),
+    onSuccess: () => { setPickerOpen(false); refresh(); },
+  });
   const patch = useMutation({ mutationFn: (b: Record<string, unknown>) => api.updateLink(id!, b), onSuccess: refresh });
   const evidence = useMutation({
     mutationFn: async (b: {caption_text:string;video_transcript:string}) => {
@@ -53,7 +62,13 @@ export default function LinkDetail() {
     onSuccess: refresh,
   });
 
-  if (isLoading || !data) return <View style={styles.container}><AppHeader title="Link" back /><Loading /></View>;
+  if (isLoading) return <View style={styles.container}><AppHeader title="Link" back /><Loading /></View>;
+  if (isError || !data) return (
+    <View style={styles.container}>
+      <AppHeader title="Link unavailable" back />
+      <PrimaryButton title="Try again" variant="secondary" onPress={() => void refetch()} style={{ alignSelf: "center" }} />
+    </View>
+  );
   const l = data;
   const kind: string = l.kind || "article";
   const tags: string[] = l.tags || [];
@@ -79,7 +94,7 @@ export default function LinkDetail() {
   return (
     <View style={styles.container}>
       <AppHeader title={KIND_LABEL[kind] || "Saved link"} back />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 30, gap: 12 }} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={{ width: "100%", maxWidth: 920, alignSelf: "center", padding: 16, paddingBottom: insets.bottom + 30, gap: 12 }} showsVerticalScrollIndicator={false}>
         <Card>
           <View style={styles.titleRow}>
             <Icon name={KIND_ICON[kind] || "link-variant"} size={28} color={colors.brandPrimary} />
@@ -87,15 +102,19 @@ export default function LinkDetail() {
           </View>
           <Text style={styles.url} numberOfLines={2} selectable>{l.url}</Text>
           <View style={styles.badges}>
-            {l.collection ? <Badge label={l.collection} tone="brand" /> : null}
             {l.category ? <Badge label={l.category} tone="mint" /> : null}
             {l.enrichment === "pending" ? <Badge label="Reading the page" tone="warning" /> : null}
           </View>
         </Card>
 
+        <Card style={{ padding: 0 }}>
+          <LibraryRow icon="folder-move-outline" title="Move to folder" folder subtitle={linkFolder(l)}
+            onPress={() => { move.reset(); setPickerOpen(true); }} />
+        </Card>
+
         {repo ? (
           <Card style={{ gap: 6 }}>
-            <Text style={styles.label}>repository</Text>
+            <Text style={styles.label}>Repository</Text>
             <Text style={styles.body}>
               {[repo.language, repo.stars != null ? `★ ${repo.stars.toLocaleString()}` : null, repo.forks != null ? `${repo.forks.toLocaleString()} forks` : null, repo.license].filter(Boolean).join("  ·  ")}
             </Text>
@@ -139,11 +158,11 @@ export default function LinkDetail() {
             {evidence.isError ? <Text style={styles.fine}>{(evidence.error as Error).message}</Text> : null}
           </Card>
         ) : null}
-        {l.summary ? <Card><Text style={styles.label}>summary</Text><Text style={styles.body} selectable>{l.summary}</Text></Card> : null}
+        {l.summary ? <Card><Text style={styles.label}>Summary</Text><Text style={styles.body} selectable>{l.summary}</Text></Card> : null}
 
         {l.use_cases?.length ? (
           <Card style={{ gap: 6 }}>
-            <Text style={styles.label}>small use cases</Text>
+            <Text style={styles.label}>Use cases</Text>
             {l.use_cases.map((u: string) => (
               <View key={u} style={styles.bullet}><Icon name="check" size={16} color={colors.success} /><Text style={styles.body} selectable>{u}</Text></View>
             ))}
@@ -152,7 +171,7 @@ export default function LinkDetail() {
 
         {l.key_points?.length ? (
           <Card style={{ gap: 6 }}>
-            <Text style={styles.label}>key points</Text>
+            <Text style={styles.label}>Key points</Text>
             {l.key_points.map((u: string) => (
               <View key={u} style={styles.bullet}><Icon name="circle-small" size={18} color={colors.brandPrimary} /><Text style={styles.body} selectable>{u}</Text></View>
             ))}
@@ -207,6 +226,12 @@ export default function LinkDetail() {
           ])} loading={del.isPending} testID="delete-link" />
         </View>
       </ScrollView>
+      {pickerOpen ? (
+        <FolderPicker title="Move to folder"
+          folders={listLinkFolders(allLinks.data ?? [l], folderNames.data ?? []).map(item => item.name)}
+          value={cleanFolderName(l.saved_folder)} busy={move.isPending} error={move.error?.message}
+          close={() => setPickerOpen(false)} onChange={name => move.mutate(name)} />
+      ) : null}
     </View>
   );
 }

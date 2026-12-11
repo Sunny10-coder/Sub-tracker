@@ -500,6 +500,7 @@ class IngestLink(BaseModel):
     tags: List[str] = []
     remind_in_days: Optional[int] = None
     remind_at: Optional[str] = None
+    saved_folder: Optional[str] = None
 
 
 class IngestNotification(BaseModel):
@@ -695,6 +696,8 @@ async def ingest_link(body: IngestLink):
         "reminder_id": None, "related_subscription": None, "archived": False, "opened_count": 0,
         "enrichment": "pending", "created_at": now_iso(), "updated_at": now_iso(),
     }
+    if body.saved_folder is not None:
+        base_link["saved_folder"] = " ".join(body.saved_folder.split())[:60]
     await db.saved_links.insert_one(dict(base_link))
 
     # Reminder is created up-front so it exists even if enrichment fails.
@@ -741,7 +744,7 @@ async def ingest_link(body: IngestLink):
     if ex.get("content_type") in ("subscription", "trial", "plan") and ex.get("provider"):
         ex["confidence"] = min(ex.get("confidence", 0.5), 0.9)  # links need review
         inbox = await run_pipeline(ex, f"link:{source}", raw_text=combined[:2000], url=url)
-        return {"link_id": lid, "inbox": inbox, "extraction": ex}
+        return {"link_id": lid, "link": clean(await db.saved_links.find_one({"id": lid})), "inbox": inbox, "extraction": ex}
 
     doc = await db.saved_links.find_one({"id": lid})
     return {"link_id": lid, "link": clean(doc), "extraction": ex}
