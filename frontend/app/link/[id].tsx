@@ -108,7 +108,7 @@ export default function LinkDetail() {
         </Card>
 
         <Card style={{ padding: 0 }}>
-          <LibraryRow icon="folder-move-outline" title="Move to folder" folder subtitle={linkFolder(l)}
+          <LibraryRow icon="folder-move-outline" title="Move to collection" folder subtitle={linkFolder(l)}
             onPress={() => { move.reset(); setPickerOpen(true); }} />
         </Card>
 
@@ -227,7 +227,7 @@ export default function LinkDetail() {
         </View>
       </ScrollView>
       {pickerOpen ? (
-        <FolderPicker title="Move to folder"
+        <FolderPicker title="Move to collection"
           folders={listLinkFolders(allLinks.data ?? [l], folderNames.data ?? []).map(item => item.name)}
           value={cleanFolderName(l.saved_folder)} busy={move.isPending} error={move.error?.message}
           close={() => setPickerOpen(false)} onChange={name => move.mutate(name)} />

@@ -42,6 +42,7 @@ export default function PasteLink() {
   const [caption, setCaption] = useState("");
   const [transcript, setTranscript] = useState("");
   const [tags, setTags] = useState("");
+  const [pasteError, setPasteError] = useState("");
   const [remind, setRemind] = useState(REMIND_PRESETS[0].label);
 
   useEffect(()=>{
@@ -51,26 +52,6 @@ export default function PasteLink() {
     const context=found?sharedUrl.replace(found,"").trim():"";
     if(context)setNote(prev=>prev||context.slice(0,1300));
   },[sharedUrl]);
-
-  // If a link is already on the clipboard, offer it straight away.
-  useEffect(() => {
-    let alive = true;
-    const peek = async () => {
-      try {
-        const t = (await Clipboard.getStringAsync()).trim();
-        const found=extractSharedUrl(t);
-        if (alive && found) {
-          setUrl((cur) => cur || found);
-          const context=t.replace(found,"").trim();
-          if(context)setNote(prev=>prev||context.slice(0,1300));
-        }
-      } catch {
-        // clipboard unavailable: user can still type or paste
-      }
-    };
-    void peek();
-    return () => { alive = false; };
-  }, []);
 
   const kind = looksLikeUrl(url) ? detectLinkKind(url) : null;
   const days = REMIND_PRESETS.find((p) => p.label === remind)?.days ?? null;
@@ -91,13 +72,20 @@ export default function PasteLink() {
   });
 
   const paste = async () => {
-    const t = await Clipboard.getStringAsync();
-    const found=extractSharedUrl(t);
-    if (found) {
-      setUrl(found);
-      const context=t.replace(found,"").trim();
-      if(context)setNote(prev=>prev||context.slice(0,1300));
-    } else if (t) setUrl(t.trim());
+    setPasteError("");
+    try {
+      const text = await Clipboard.getStringAsync();
+      const found = extractSharedUrl(text);
+      if (found) {
+        setUrl(found);
+        const context = text.replace(found, "").trim();
+        if (context) setNote(previous => previous || context.slice(0, 1300));
+        return;
+      }
+    } catch {
+      // The system keyboard remains available for pasting.
+    }
+    setPasteError("Paste a web link into the Link field.");
   };
 
   return (
@@ -106,8 +94,9 @@ export default function PasteLink() {
       <FormScroll>
         <TextField label="Link" value={url} onChangeText={setUrl} placeholder={instagramMode ? "https://www.instagram.com/reel/…" : "https://example.com/…"} keyboardType="url" testID="link-url" />
         <PrimaryButton title="Paste from clipboard" icon="content-paste" variant="secondary" onPress={paste} testID="link-paste" />
+        {pasteError ? <Text accessibilityRole="alert" style={styles.hint}>{pasteError}</Text> : null}
         <Card style={{ padding: 0 }}>
-          <LibraryRow icon="folder-outline" title="Save to folder" subtitle={destination || "Automatic · by source"}
+          <LibraryRow icon="folder-outline" title="Save to collection" subtitle={destination || "Automatic · by source"}
             folder onPress={() => setPickerOpen(true)} testID="save-link-folder" />
         </Card>
 
@@ -158,7 +147,7 @@ export default function PasteLink() {
         </View>
       </KeyboardStickyView>
       {pickerOpen ? (
-        <FolderPicker title="Save to folder" folders={folders} value={destination} close={() => setPickerOpen(false)}
+        <FolderPicker title="Save to collection" folders={folders} value={destination} close={() => setPickerOpen(false)}
           onChange={name => { setDestination(name); setPickerOpen(false); }} />
       ) : null}
     </View>

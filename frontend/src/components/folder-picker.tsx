@@ -39,7 +39,7 @@ export function FolderPicker({ title, folders, value, onChange, close, busy, err
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {busy ? <ActivityIndicator color={colors.brandPrimary} /> : null}
       <ScrollView keyboardShouldPersistTaps="handled" style={styles.options}>
-        <LibraryRow title="Automatic" subtitle="Use the link’s source folder" icon="auto-fix"
+        <LibraryRow title="Automatic" subtitle="Use the link’s source collection" icon="auto-fix"
           onPress={() => { if (!busy) onChange(""); }}
           trailing={value === "" ? <Icon name="check" color={colors.brandPrimary} /> : undefined} />
         {folders.map(name => (

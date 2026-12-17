@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { Icon } from "@/src/components/ui";
 import { makeStyles, paper, useTheme, type PaperTone } from "@/src/theme";
 
 export function PaperCard({ children, tone, backing, angle = 0, style }: {
@@ -23,25 +22,6 @@ export function PaperCard({ children, tone, backing, angle = 0, style }: {
         {children}
       </View>
     </View>
-  );
-}
-
-export function PaperAction({ icon, title, description, tone, onPress, testID }: {
-  icon: string; title: string; description?: string; tone: PaperTone; onPress: () => void; testID?: string;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} testID={testID}
-      style={({ pressed }) => [styles.actionOffset, pressed && styles.pressed]}>
-      <View style={[styles.action, { backgroundColor: paper[tone] }]}>
-        <Icon name={icon} color={paper.ink} size={26} />
-        <View style={styles.actionCopy}>
-          <Text style={styles.actionTitle}>{title}</Text>
-          {description ? <Text style={styles.actionDescription}>{description}</Text> : null}
-        </View>
-        <Icon name="chevron-right" color={paper.ink} size={22} />
-      </View>
-    </Pressable>
   );
 }
 
@@ -82,13 +62,6 @@ const useStyles = makeStyles((colors) => ({
   stack: { marginBottom: 3 },
   backing: { position: "absolute", top: 3, left: 2, right: -2, bottom: -3, borderRadius: 13, borderWidth: 1.5, borderColor: paper.ink },
   front: { backgroundColor: colors.surfaceSecondary, borderColor: colors.borderStrong, borderRadius: 13, borderWidth: 1.5, padding: 14 },
-  actionOffset: { backgroundColor: paper.ink, borderRadius: 13, paddingRight: 2, paddingBottom: 3 },
-  action: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 59, borderWidth: 1.5, borderColor: paper.ink,
-    borderRadius: 12, paddingHorizontal: 13, paddingVertical: 8 },
-  actionCopy: { flex: 1, gap: 2 },
-  actionTitle: { color: paper.ink, fontSize: 16, fontWeight: "900" },
-  actionDescription: { color: "#423428", fontSize: 12, lineHeight: 16, fontWeight: "500" },
-  pressed: { transform: [{ translateX: 1 }, { translateY: 2 }], opacity: 0.92 },
 }));
 
 const clipStyles = StyleSheet.create({

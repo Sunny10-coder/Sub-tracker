@@ -18,7 +18,9 @@ const ACTIONS = [
   { icon: "tag-plus-outline", label: "Add plan", href: "/add-plan" },
   { icon: "message-processing-outline", label: "Ask AI", href: "/(tabs)/ai" },
   { icon: "inbox-outline", label: "Review inbox", href: "/(tabs)/inbox" },
+  { icon: "magnify", label: "Search all records", href: "/search" },
   { icon: "apps", label: "More tools", href: "/restored-tools" },
+  { icon: "cog-outline", label: "Settings", href: "/settings" },
 ] as const;
 
 export default function Actions() {
@@ -34,7 +36,7 @@ export default function Actions() {
       <Pressable accessibilityRole="button" style={styles.backdrop} testID="actions-backdrop" onPress={close} accessibilityLabel="Close add menu" />
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>Add to SubMind</Text>
+          <Text accessibilityRole="header" style={styles.title}>Add and tools</Text>
           <IconButton icon="close" label="Close" onPress={close} />
         </View>
         <ScrollView style={styles.list}>

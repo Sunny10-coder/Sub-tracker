@@ -1,10 +1,11 @@
-import { Redirect } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { Loading } from "@/src/components/ui";
 import { storage } from "@/src/utils/storage";
 
 export default function Index() {
+  const params = useLocalSearchParams();
   const [seen, setSeen] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -12,5 +13,5 @@ export default function Index() {
   }, []);
 
   if (seen === null) return <Loading />;
-  return <Redirect href={seen ? "/(tabs)" : "/onboarding"} />;
+  return <Redirect href={seen ? { pathname: "/(tabs)", params } : "/onboarding"} />;
 }
