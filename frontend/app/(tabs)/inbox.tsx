@@ -2,13 +2,11 @@ import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, useInbox, useInvalidateAll } from "@/src/lib/api";
 import { money, formatDate } from "@/src/lib/format";
 import { AppHeader, Card, ChipRow, ConfidenceBadge, EmptyState, Icon, Loading } from "@/src/components/ui";
 import { font, makeStyles, useTheme } from "@/src/theme";
-import { TAB_BAR_SPACE } from "./_layout";
 
 const TABS = [
   { key: "needs_review", label: "Review" },
@@ -28,7 +26,6 @@ const PROCESSED = ["added", "ignored", "merged", "saved", "auto_added", "approve
 export default function Inbox() {
   const styles = useStyles();
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const [tab, setTab] = useState("needs_review");
   const { data, isLoading, isFetching, refetch } = useInbox(tab);
@@ -70,7 +67,7 @@ export default function Inbox() {
         <FlatList
           data={data || []}
           keyExtractor={(i) => i.id}
-          contentContainerStyle={{ padding: 16, paddingTop: 14, paddingBottom: TAB_BAR_SPACE + insets.bottom + 12, gap: 8 }}
+          contentContainerStyle={{ padding: 16, paddingTop: 14, paddingBottom: 16, gap: 8 }}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={isFetching} onRefresh={refetch} tintColor={colors.brandPrimary} />}
           ListEmptyComponent={
@@ -219,7 +216,7 @@ const useStyles = makeStyles((colors) => ({
   title: { ...font.light, color: colors.onSurface, fontSize: 28 },
   type: { color: colors.brandPrimary, fontSize: 12, fontWeight: "700", marginTop: 2, letterSpacing: 0.5 },
   fields: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
-  field: { backgroundColor: colors.surfaceTertiary, paddingHorizontal: 10, paddingVertical: 7 },
+  field: { borderRadius: 8, backgroundColor: colors.surfaceTertiary, paddingHorizontal: 10, paddingVertical: 7 },
   fieldLabel: { color: colors.muted, fontSize: 10, fontWeight: "700", textTransform: "uppercase" },
   fieldValue: { color: colors.onSurfaceSecondary, fontSize: 14, fontWeight: "600", marginTop: 2 },
   summary: { color: colors.onSurfaceTertiary, fontSize: 13, lineHeight: 19, marginTop: 10 },
@@ -228,7 +225,7 @@ const useStyles = makeStyles((colors) => ({
   doubtText: { color: colors.warning, fontSize: 12, lineHeight: 17, flex: 1 },
   chooseLabel: { color: colors.muted, fontSize: 12, fontWeight: "600", marginTop: 14 },
   actions: { flexDirection: "row", gap: 6, marginTop: 8, flexWrap: "wrap" },
-  actionBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, minHeight: 42, borderWidth: 2 },
+  actionBtn: { borderRadius: 10, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, minHeight: 42, borderWidth: 2 },
   actionLabel: { fontSize: 13, fontWeight: "600" },
   statusPill: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14 },
   statusText: { color: colors.success, fontSize: 13, fontWeight: "700" },

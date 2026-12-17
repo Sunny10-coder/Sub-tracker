@@ -1,7 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { setColorScheme, useTheme as useAppTheme } from "@/src/theme";
 import { ScrollView, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -9,20 +8,18 @@ import { api, getBuildServerUrl, getServerUrl, normalizeServerUrl, pingServer, s
 import { CURRENCIES } from "@/src/lib/format";
 import { AppHeader, Card, Chip, Icon, Loading, PrimaryButton } from "@/src/components/ui";
 import { TextField } from "@/src/components/form";
-import { makeStyles, useTheme } from "@/src/theme";
+import { makeStyles, setColorScheme, useTheme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 
 export default function Settings() {
   const styles = useStyles();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { data, isLoading, refetch } = useSettings();
   const [server, setServer] = useState(getServerUrl());
-  const {scheme:currentScheme}=useAppTheme();
-  const [selectedScheme,setSelectedScheme]=useState(currentScheme);
   const changeScheme=async(next:"light"|"dark")=>{
-    setSelectedScheme(next);setColorScheme(next);
+    setColorScheme(next);
     await storage.setItem("submind.color.scheme",next);
   };
   const [serverState, setServerState] = useState<"idle" | "checking" | "ok" | "fail">("idle");
@@ -68,11 +65,11 @@ export default function Settings() {
         {serverCard}
         <Section title="Appearance">
           <View style={styles.rowCol}>
-            <Text style={styles.label}>Lumia theme</Text>
-            <Text style={styles.sub}>Choose a black or white canvas. All colorful live tiles remain unchanged.</Text>
+            <Text style={styles.label}>Color theme</Text>
+            <Text style={styles.sub}>Choose the appearance of your library.</Text>
             <View style={{flexDirection:"row",gap:8,marginTop:12}}>
-              <Chip label="Black" active={selectedScheme==="dark"} onPress={()=>changeScheme("dark")} />
-              <Chip label="White" active={selectedScheme==="light"} onPress={()=>changeScheme("light")} />
+              <Chip label="Dark" active={scheme==="dark"} onPress={()=>changeScheme("dark")} />
+              <Chip label="Light" active={scheme==="light"} onPress={()=>changeScheme("light")} />
             </View>
           </View>
         </Section>

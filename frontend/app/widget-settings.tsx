@@ -4,11 +4,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { AppHeader, Icon, PrimaryButton } from "@/src/components/ui";
 import { hasNativeHomeWidget, refreshHomeWidget, requestHomeWidgetPin } from "@/src/lib/widget-sync";
-import { makeStyles, useTheme } from "@/src/theme";
+import { makeStyles, paper } from "@/src/theme";
 
 export default function WidgetSettings() {
   const styles=useStyles();
-  const {colors}=useTheme();
   const router=useRouter();
   const insets=useSafeAreaInsets();
   const [status,setStatus]=useState("");
@@ -32,27 +31,27 @@ export default function WidgetSettings() {
   };
   return(
     <View style={styles.container}>
-      <AppHeader title="home widget" subtitle="Lumia Metro · Android" back />
+      <AppHeader title="home widget" subtitle="Android home screen" back />
       <ScrollView contentContainerStyle={{padding:16,paddingBottom:insets.bottom+30,gap:13}}>
         <View style={styles.preview}>
-          <Text style={styles.logo}>S U B M I N D</Text>
-          <Pressable style={[styles.tile,{backgroundColor:"#6400DA"}]}
+          <Text style={styles.logo}>SubMind</Text>
+          <Pressable style={[styles.row, { backgroundColor: paper.peach }]}
             onPress={()=>router.push("/(tabs)/subscriptions")}>
-            <Icon name="calendar-clock-outline" size={21} color="#FFFFFF"/>
-            <View><Text style={styles.tileTitle}>subscription expiring</Text>
-              <Text style={styles.tileDescription}>Next 30 days · upcoming deadlines</Text></View>
+            <Icon name="calendar-clock-outline" size={21} color={paper.ink}/>
+            <View><Text style={styles.rowTitle}>Expiring subscriptions</Text>
+              <Text style={styles.rowDescription}>Next 30 days · upcoming deadlines</Text></View>
           </Pressable>
-          <Pressable style={[styles.tile,{backgroundColor:"#007DB4"}]}
+          <Pressable style={[styles.row, { backgroundColor: paper.purple }]}
             onPress={()=>router.push("/notes")}>
-            <Icon name="note-text-outline" size={21} color="#FFFFFF"/>
-            <View><Text style={styles.tileTitle}>notes</Text>
-              <Text style={styles.tileDescription}>Your latest saved note</Text></View>
+            <Icon name="note-text-outline" size={21} color={paper.ink}/>
+            <View><Text style={styles.rowTitle}>Notes</Text>
+              <Text style={styles.rowDescription}>Your latest saved note</Text></View>
           </Pressable>
-          <Pressable style={[styles.tile,{backgroundColor:"#078C15"}]}
+          <Pressable style={[styles.row, { backgroundColor: paper.teal }]}
             onPress={()=>router.push("/link-vault")}>
-            <Icon name="link-variant" size={21} color="#FFFFFF"/>
-            <View><Text style={styles.tileTitle}>reminder links</Text>
-              <Text style={styles.tileDescription}>Links with active reminders</Text></View>
+            <Icon name="link-variant" size={21} color={paper.ink}/>
+            <View><Text style={styles.rowTitle}>Reminder links</Text>
+              <Text style={styles.rowDescription}>Links with active reminders</Text></View>
           </Pressable>
         </View>
         <Text style={styles.body}>
@@ -82,11 +81,11 @@ export default function WidgetSettings() {
 }
 const useStyles=makeStyles(c=>({
  container:{flex:1,backgroundColor:c.surface},
- preview:{backgroundColor:"#050505",padding:10,gap:5},
- logo:{color:"#FFFFFF",fontSize:17,fontWeight:"700" as const,letterSpacing:2,padding:5},
- tile:{minHeight:72,padding:12,gap:10,flexDirection:"row" as const,alignItems:"center" as const},
- tileTitle:{color:"#FFFFFF",fontSize:17,fontWeight:"700" as const},
- tileDescription:{color:"#EFF2F7",fontSize:12,marginTop:3},
+ preview:{backgroundColor:paper.ink,borderRadius:16,padding:10,gap:6},
+ logo:{color:paper.cream,fontSize:17,fontWeight:"700" as const,padding:5},
+ row:{borderRadius:10,minHeight:62,padding:12,gap:10,flexDirection:"row" as const,alignItems:"center" as const},
+ rowTitle:{color:paper.ink,fontSize:17,fontWeight:"700" as const},
+ rowDescription:{color:paper.ink,fontSize:12,marginTop:3},
  body:{color:c.onSurface,fontSize:15,lineHeight:23},
  warning:{color:c.warning,fontSize:14,lineHeight:21},
  caption:{color:c.muted,fontSize:13,lineHeight:20},

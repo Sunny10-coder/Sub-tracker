@@ -5,12 +5,11 @@ import { AppHeader, Card, Icon, PrimaryButton } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 import { storage } from "@/src/utils/storage";
 import { checkKey, models } from "@/src/lib/direct-providers";
-import { METRO } from "@/src/components/metro-tiles";
 
 const PROVIDERS=[
  {id:"gemini",name:"Google Gemini",subtitle:"Stable models only; excludes all 2.5 and preview"},
  {id:"groq",name:"Groq",subtitle:"Fast language models"},
- {id:"nvidia",name:"NVIDIA NIM",subtitle:"Free-tier prototyping · automatic Nemotron fallback"},
+ {id:"nvidia",name:"Nvidia nim",subtitle:"Free-tier prototyping · automatic Nemotron fallback"},
  {id:"brave",name:"Brave Search",subtitle:"Live plan and promo discovery"},
 ] as const;
 const keyOf=(id:string)=>"submind.api-keys."+id;
@@ -64,7 +63,7 @@ export default function ApiKeys(){
      <Pressable onPress={()=>setVisible(!visible)} accessibilityLabel={visible?"Hide API key":"Show API key"}><Icon name={visible?"eye-off-outline":"eye-outline"} color={colors.muted} size={23}/></Pressable>
     </View>
     <PrimaryButton title="Test connection" icon="wifi-check" variant="secondary" loading={busy} disabled={!value.trim()&&!configured[selected]} onPress={test}/>
-    {testMessage?<Text style={{color:testMessage.startsWith("Connection failed")?METRO.red:METRO.cyan,fontSize:13}}>{testMessage}</Text>:null}
+    {testMessage?<Text style={{color:testMessage.startsWith("Connection failed")?colors.error:colors.brandPrimary,fontSize:13}}>{testMessage}</Text>:null}
     {modelList.length?<Text style={styles.muted}>Accessible models: {modelList.slice(0,8).join(" · ")}</Text>:null}
     <PrimaryButton title="Save to Android secure storage" icon="lock-check-outline" disabled={!value.trim()} loading={busy} onPress={save}/>
     {configured[selected]?<PrimaryButton title="Remove stored key" icon="key-remove" variant="secondary" onPress={remove}/>:null}

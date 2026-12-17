@@ -5,7 +5,7 @@ import { AppHeader, Icon } from "@/src/components/ui";
 import { makeStyles, useTheme } from "@/src/theme";
 
 const TOOLS = [
-  { title: "Home Screen Widget", detail: "Three Lumia sections · expiring subscriptions · notes · reminder links", icon: "view-dashboard", path: "/widget-settings" },
+  { title: "Home Screen Widget", detail: "Expiring subscriptions, notes, and reminder links", icon: "view-dashboard", path: "/widget-settings" },
   { title: "Personal Notes", detail: "Create, edit and keep notes stored on this phone", icon: "note-text", path: "/notes" },
   { title: "Smart Companion", detail: "Goals · credit optimizer · benefit matcher · follow-ups · GitHub watch · connections", icon: "brain", path: "/smart-companion" },
   { title: "Gmail Sync", detail: "Connected inboxes · verified findings · duplicate-aware import", icon: "gmail", path: "/gmail-sync" },
@@ -27,7 +27,7 @@ export default function RestoredTools() {
   const { colors } = useTheme();
   return (
     <View style={styles.container}>
-      <AppHeader title="More tools" subtitle="Your restored SubMind capabilities" back />
+      <AppHeader title="More tools" back />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 9 }}>
         {TOOLS.map((tool) => (
           <Pressable key={tool.path} accessibilityRole="button"
@@ -48,8 +48,8 @@ export default function RestoredTools() {
 
 const useStyles = makeStyles(c => ({
   container:{ flex:1, backgroundColor:c.surface },
-  entry:{ flexDirection:"row", alignItems:"center", padding:14, gap:12, backgroundColor:c.surfaceSecondary, borderWidth:1, borderColor:c.border },
-  glyph:{ width:45, height:45, alignItems:"center", justifyContent:"center", backgroundColor:c.surfaceTertiary },
+  entry:{ flexDirection:"row", alignItems:"center", padding:14, gap:12, borderRadius:14, backgroundColor:c.surfaceSecondary, borderWidth:1, borderColor:c.border },
+  glyph:{ width:45, height:45, borderRadius:12, alignItems:"center", justifyContent:"center", backgroundColor:c.surfaceTertiary },
   title:{ color:c.onSurface, fontSize:16, fontWeight:"700" },
   detail:{ color:c.muted, fontSize:12, lineHeight:17 },
 }));

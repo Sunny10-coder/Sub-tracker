@@ -51,7 +51,7 @@ export default function Deals() {
     <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: insets.bottom + 50, gap: 14 }} keyboardShouldPersistTaps="handled">
       <Card style={styles.hero}>
         <Icon name="magnify-scan" color={colors.brandSecondary} size={26}/>
-        <Text style={styles.heroTitle}>Find better plans, not just coupons.</Text>
+        <Text style={styles.heroTitle}>Find plans and offers</Text>
         <Text style={styles.dim}>Search Seedance, Claude, Replit or any subscription. Results show source links and are not guaranteed checkout prices.</Text>
         <View style={styles.searchRow}>
           <TextInput style={styles.searchInput} placeholder="Search Seedance plans and offers…" placeholderTextColor={colors.muted}
@@ -97,7 +97,7 @@ export default function Deals() {
         <PrimaryButton title="Save confirmed price" icon="check" disabled={!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0} loading={track.isPending} onPress={() => track.mutate()}/>
         <Text style={styles.meta}>Recorded price history: {history.data?.length || 0} entries matching this provider name</Text>
       </Card> : null}
-      <PrimaryButton title="Paste offer URL" icon="link-variant" variant="secondary" onPress={() => router.push("/inspect-offer")}/>
+      <PrimaryButton title="Save an offer link" icon="link-variant" variant="secondary" onPress={() => router.push("/paste-link")}/>
       <PrimaryButton title="My promo vault" icon="ticket-percent" variant="secondary" onPress={() => router.push("/promo-vault")}/>
     </ScrollView>
   </View>;

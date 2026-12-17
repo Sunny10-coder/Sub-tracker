@@ -25,13 +25,13 @@ export default function AddNote() {
 
   return (
     <View style={styles.container}>
-      <AppHeader title="Add a note" back />
+      <AppHeader title="Process subscription text" back />
       <FormScroll>
         <Card style={styles.hint}>
           <Icon name="auto-fix" size={18} color={colors.brandSecondary} />
-          <Text style={styles.hintText}>Paste any subscription info, price, or offer. AI will understand and file it for you.</Text>
+          <Text style={styles.hintText}>Paste a subscription detail, price, or offer to send it to your inbox for review.</Text>
         </Card>
-        <TextField label="Note" value={text} onChangeText={setText} placeholder="e.g. Notion Plus AED 40/mo, renews Nov 3…" multiline testID="note-text" />
+        <TextField label="Subscription details" value={text} onChangeText={setText} placeholder="e.g. Notion Plus AED 40/mo, renews Nov 3…" multiline testID="note-text" />
       </FormScroll>
       <KeyboardStickyView>
         <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>

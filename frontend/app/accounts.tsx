@@ -4,7 +4,8 @@ import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from "reac
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAccounts, useArchivedSubscriptions, useInvalidateAll } from "@/src/lib/api";
 import { AppHeader, Card, ChipRow, EmptyState, Icon, Loading, PrimaryButton } from "@/src/components/ui";
-import { makeStyles, useTheme } from "@/src/theme";
+import { PaperCard } from "@/src/components/paper";
+import { makeStyles, paper, useTheme } from "@/src/theme";
 
 const FILTERS = ["All", "With plans", "No plans", "Cancelled / expired"] as const;
 export default function Accounts() {
@@ -22,10 +23,16 @@ export default function Accounts() {
     [item.provider,item.plan,item.product,item.account_email,item.status].join(" ").toLowerCase()
       .includes(query.toLowerCase().trim()));
   return <View style={styles.page}>
-    <AppHeader title="Accounts" subtitle={data.length + " registered services"} back
+    <AppHeader title="Linked accounts" subtitle="Sign-ins and connected subscriptions" back
       right={<Pressable accessibilityLabel="Add account" accessibilityRole="button" onPress={()=>router.push("/add-account")}>
         <Icon name="plus-circle-outline" color={colors.brandPrimary} size={28}/>
       </Pressable>} />
+    <View style={styles.summary}>
+      <PaperCard tone="yellow" backing="peach" style={styles.summaryCard}>
+        <Icon name="account-multiple-outline" size={27} color={paper.ink} />
+        <Text style={styles.summaryTitle}>{data.length} {data.length === 1 ? "saved service" : "saved services"}</Text>
+      </PaperCard>
+    </View>
     <View style={styles.search}>
       <Icon name="magnify" color={colors.muted} size={20}/>
       <TextInput style={styles.input} placeholder="Search providers, mail IDs or notes"
@@ -62,10 +69,13 @@ export default function Accounts() {
 }
 const useStyles = makeStyles(c=>({
   page:{flex:1,backgroundColor:c.surface},
-  search:{flexDirection:"row",alignItems:"center",gap:8,marginHorizontal:16,marginBottom:8,paddingHorizontal:12,backgroundColor:c.surfaceSecondary,minHeight:46},
+  summary: { width: "100%", maxWidth: 920, alignSelf: "center", paddingHorizontal: 20, paddingBottom: 12 },
+  summaryCard: { flexDirection: "row", alignItems: "center", gap: 11 },
+  summaryTitle: { color: paper.ink, fontSize: 20, fontWeight: "900" },
+  search:{borderRadius:10,borderWidth:1.5,borderColor:c.borderStrong,flexDirection:"row",alignItems:"center",gap:8,marginHorizontal:16,marginBottom:8,paddingHorizontal:12,backgroundColor:c.surfaceSecondary,minHeight:46},
   input:{flex:1,paddingVertical:11,color:c.onSurface,fontSize:14},
   card:{flexDirection:"row",alignItems:"center",gap:12},
-  iconBox:{width:45,height:45,justifyContent:"center",alignItems:"center",backgroundColor:c.surfaceTertiary},
+  iconBox:{width:45,height:45,borderRadius:10,justifyContent:"center",alignItems:"center",backgroundColor:c.surfaceTertiary},
   name:{fontSize:17,color:c.onSurface,fontWeight:"700"},
   meta:{fontSize:12,color:c.muted},
 }));
